@@ -1,6 +1,6 @@
 {
   "name": "limsplus-connect",
-  "version": "1.0.46",
+  "version": "1.0.47",
   "author": "Lakade Appasaheb",
   "description": "LimsPlus Connect",
   "homepage": ".",
@@ -64,7 +64,7 @@
   },
   "build": {
     "appId": "com.limsplus.connect",
-    "productName": "LIMSPLUS Connect 1.0.46",
+    "productName": "LIMSPLUS Connect 1.0.47",
     "copyright": "Copyright © 2026 LimsPlus",
     "publish": null,
     "extends": null,
@@ -162,7 +162,7 @@
       "allowElevation": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "LIMSPLUS Connect 1.0.46",
+      "shortcutName": "LIMSPLUS Connect 1.0.47",
       "uninstallDisplayName": "${productName}",
       "installerIcon": "assets/icon.ico",
       "uninstallerIcon": "assets/icon.ico",
@@ -171,7 +171,7 @@
       "include": "installer/nsis/installer.nsh"
     },
     "dmg": {
-      "title": "LIMSPLUS Connect 1.0.46",
+      "title": "LIMSPLUS Connect 1.0.47",
       "icon": "assets/icon.icns",
       "artifactName": "${productName}.${ext}",
       "contents": [
