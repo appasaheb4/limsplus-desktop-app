@@ -3,7 +3,6 @@ import {
   ApolloClient,
   InMemoryCache,
   from,
-  ApolloLink,
 } from '@apollo/client';
 import { onError } from '@apollo/client/link/error';
 import { stores } from '../../../stores';
@@ -68,17 +67,6 @@ const authLink = setContext(async (_, { headers }) => {
       Authorization: `Bearer ${accessToken}`,
     },
   };
-});
-
-const authMiddleware = new ApolloLink((operation, forward) => {
-  // add the authorization to the headers
-  operation.setContext(({ headers = {} }) => ({
-    headers: {
-      ...headers,
-      Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
-    },
-  }));
-  return forward(operation);
 });
 
 const liteApiBase = getLimsLiteApiBase();

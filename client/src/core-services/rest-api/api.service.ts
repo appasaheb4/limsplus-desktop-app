@@ -4,6 +4,12 @@ import { ServiceResponse } from './response-handle.service';
 import { stores } from '../../stores';
 import { getLimsLiteApiBase } from '../../runtime/lims-lite-bootstrap';
 
+function normalizeBaseUrl(value: string | undefined): string {
+  return String(value || '')
+    .trim()
+    .replace(/\/+$/, '');
+}
+
 const headers: Readonly<Record<string, string | boolean>> = {
   Accept: 'application/json',
   'Content-Type': 'application/json',
@@ -50,7 +56,8 @@ export class Service {
     const service = Axios.create({
       baseURL: this.baseURL,
       headers:
-        this.baseURL !== 'https://limsplus-service.azurewebsites.net/api'
+        normalizeBaseUrl(this.baseURL) !==
+        normalizeBaseUrl(process.env.REACT_APP_REST_API_HOST_PORD)
           ? {
               // header hide buz pin code wise address not fetch
               ...headers,

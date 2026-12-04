@@ -63,6 +63,16 @@ body:has(.ip-app) #root > div {
   color: inherit;
 }
 
+.ip-app select {
+  color-scheme: dark;
+}
+
+.ip-app select option,
+.ip-app select optgroup {
+  background-color: #0b1220;
+  color: #ffffff;
+}
+
 .ip-shell {
   display: flex;
   align-items: stretch;
@@ -579,15 +589,61 @@ body:has(.ip-app) #root > div {
   min-width: 0;
 }
 
-.ip-control select {
+.ip-select-trigger {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #ffffff;
+  text-align: left;
+  padding: 0 18px 0 0;
+  cursor: pointer;
   appearance: none;
-  padding-right: 16px;
+  -webkit-appearance: none;
 }
 
-.ip-control select:disabled {
+.ip-select-trigger:disabled {
   cursor: default;
-  color: var(--text);
   opacity: 1;
+  color: #ffffff;
+}
+
+.ip-select-menu {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 6px);
+  left: -1px;
+  right: -1px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  max-height: 240px;
+  overflow: auto;
+  border-radius: 12px;
+  background: #0b1220;
+  color: #ffffff;
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+.ip-select-menu button {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: #0b1220;
+  color: #ffffff;
+  border-radius: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.ip-select-menu button.is-on,
+.ip-select-menu button:hover {
+  background: #172033;
+  color: #ffffff;
 }
 
 .ip-control .ip-chevron {
@@ -1432,7 +1488,8 @@ body:has(.ip-app) #root > div {
   min-width: 210px;
   padding: 6px;
   border-radius: 12px;
-  background: #172033;
+  background: #0b1220;
+  color: #ffffff;
   border: 1px solid var(--line-strong);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
   animation: ip-enter 0.16s ease;
@@ -1443,7 +1500,7 @@ body:has(.ip-app) #root > div {
   text-align: left;
   background: transparent;
   border: 0;
-  color: var(--text);
+  color: #ffffff;
   border-radius: 8px;
   padding: 8px 10px;
   cursor: pointer;
@@ -1459,6 +1516,7 @@ body:has(.ip-app) #root > div {
   justify-content: space-between;
   gap: 12px;
   padding: 4px 4px 8px;
+  color: #ffffff;
 }
 
 .ip-toggle {

@@ -1,6 +1,6 @@
 {
   "name": "limsplus-desktop-app",
-  "version": "1.0.47",
+  "version": "1.0.49",
   "main": "client/main.js",
   "scripts": {
     "bump-version-patch": "node scripts/bump-root-version-patch.js",

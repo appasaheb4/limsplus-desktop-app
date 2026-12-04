@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { pageWindow } from '../integration-platform.helpers';
 import { cx } from '../integration-platform.helpers';
 import { Icon, type IconName } from './icon.component';
@@ -13,13 +13,13 @@ export function Field({
   children: ReactNode;
 }) {
   return (
-    <label className='ip-field'>
+    <div className='ip-field'>
       <span className='ip-label'>
         {icon ? <Icon name={icon} size={12} /> : null}
         {label}
       </span>
       {children}
-    </label>
+    </div>
   );
 }
 
@@ -65,25 +65,52 @@ export function SelectInput({
   icon?: IconName;
   readOnly?: boolean;
 }) {
+  const [open, setOpen] = useState(false);
+  const ref = useDismiss(open, () => setOpen(false));
+  const selected = options.find((option) => option.value === value);
   return (
-    <div className='ip-control'>
+    <div
+      className={cx('ip-control', 'ip-select', open && 'is-open', readOnly && 'is-readonly')}
+      ref={ref}
+    >
       {icon ? <Icon name={icon} size={14} /> : null}
-      <select
-        value={value}
+      <button
+        type='button'
+        className='ip-select-trigger'
         disabled={readOnly}
-        onChange={(event) => {
-          if (!readOnly) onChange(event.target.value);
+        aria-haspopup='listbox'
+        aria-expanded={open}
+        onClick={() => {
+          if (!readOnly) setOpen((current) => !current);
         }}
       >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+        {selected?.label || 'Select'}
+      </button>
       <span className='ip-chevron'>
         <Icon name='chevron' size={14} />
       </span>
+      {open ? (
+        <ul className='ip-select-menu' role='listbox'>
+          {options.map((option) => (
+            <li key={`${option.value}-${option.label}`}>
+              <button
+                type='button'
+                role='option'
+                aria-selected={option.value === value}
+                className={cx(option.value === value && 'is-on')}
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onChange(option.value);
+                  setOpen(false);
+                }}
+              >
+                {option.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }
