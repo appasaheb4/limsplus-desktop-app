@@ -263,6 +263,11 @@ export type RestoreDumpResult =
 
 /** mongodb-memory-server process; WiredTiger files live under dbPath below. */
 let memoryServer: MongoMemoryServer | null = null;
+/**
+ * Loopback mongod that was already running (for example Homebrew as root).
+ * Lite connects to it and does not stop it on quit.
+ */
+let adoptedLoopbackMongoUri: string | null = null;
 /** TCP port MMS bound for this session (`0` until first embedded start). */
 let embeddedMongoListenTcpPort = 0;
 /** True when MMS bundled binary failed and we retried with a detected system `mongod`. */
@@ -292,6 +297,31 @@ export function isLiteMongoServerActive(): boolean {
   return memoryServer !== null;
 }
 
+/** Fixed port from **`LIMS_LITE_MONGO_PORT`**, or null when the user asked for an ephemeral port. */
+function preferredFixedMongoPort(): number | null {
+  const raw = (process.env.LIMS_LITE_MONGO_PORT ?? '').trim().toLowerCase();
+  if (raw === '0' || raw === 'auto') return null;
+  const fromEnv = Number.parseInt(raw, 10);
+  if (Number.isFinite(fromEnv) && fromEnv > 0) return fromEnv;
+  return LIMS_LITE_MONGO_DEFAULT_PREFERRED_PORT;
+}
+
+/** True when a mongod already answers on loopback. Returns the Lite database URI. */
+async function existingLoopbackMongoUri(port: number): Promise<string | null> {
+  const uri = `mongodb://${LITE_MONGO_BIND_IP}:${port}/${DEFAULT_LITE_DB_NAME}`;
+  let client: MongoClient | undefined;
+  try {
+    client = new MongoClient(uri, { serverSelectionTimeoutMS: 2000 });
+    await client.connect();
+    await client.db('admin').command({ ping: 1 });
+    return uri;
+  } catch {
+    return null;
+  } finally {
+    await client?.close().catch(() => undefined);
+  }
+}
+
 /**
  * **`LIMS_LITE_MONGO_PORT`** when set, else **27017**. **`auto`** / **`0`** → ephemeral.
  * Unless **`LIMSPLUS_LITE_DO_NOT_KILL_OCCUPIED_MONGO_PORT=1`**, stops other listeners on that port.
@@ -313,7 +343,27 @@ async function resolveEmbeddedMongoListenPort(): Promise<number> {
 
 /** Start persisted embedded mongod once per app session (reuse data dir between runs). */
 export async function ensureLiteMongoRunning(): Promise<EmbeddedLiteMongoReady> {
+  if (adoptedLoopbackMongoUri) {
+    return {
+      mongoUri: adoptedLoopbackMongoUri,
+      listenPort:
+        mongoTcpListenPortHint(adoptedLoopbackMongoUri) ??
+        LIMS_LITE_MONGO_DEFAULT_PREFERRED_PORT,
+    };
+  }
   if (!memoryServer) {
+    const fixedPort = preferredFixedMongoPort();
+    if (fixedPort) {
+      const existing = await existingLoopbackMongoUri(fixedPort);
+      if (existing) {
+        adoptedLoopbackMongoUri = existing;
+        embeddedMongoListenTcpPort = fixedPort;
+        console.warn(
+          `[LimsPlus Lite] MongoDB is already running on ${LITE_MONGO_BIND_IP}:${fixedPort}. Using it (${redactMongoUriForLogs(existing)}) instead of starting a second server.`,
+        );
+        return { mongoUri: existing, listenPort: fixedPort };
+      }
+    }
     const dbPath = getMongoDataPath();
     fs.mkdirSync(dbPath, { recursive: true });
     const port = await resolveEmbeddedMongoListenPort();

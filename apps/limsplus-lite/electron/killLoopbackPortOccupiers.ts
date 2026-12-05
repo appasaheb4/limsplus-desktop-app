@@ -61,6 +61,15 @@ function listListenPidsOnUnixTcp(port: number): number[] {
   }
   if (pids.size > 0) return [...pids];
 
+  /**
+   * macOS `lsof` hides listeners owned by another user (Homebrew `mongod` as root).
+   * `netstat -anv` still prints `mongod:559` on those LISTEN rows.
+   */
+  if (process.platform === 'darwin') {
+    for (const pid of listListenPidsFromMacNetstat(port)) pids.add(pid);
+  }
+  if (pids.size > 0) return [...pids];
+
   /** Alternate form some tools use (`:8080`). */
   const alt = spawnText('lsof', ['-nP', `-i :${port}`], 15_000);
   for (const raw of alt.split(/\r?\n/)) {
@@ -75,6 +84,19 @@ function listListenPidsOnUnixTcp(port: number): number[] {
     const parts = line.split(/\s+/);
     const pidGuess = Number.parseInt(parts.length > 1 ? parts[1] : '', 10);
     if (Number.isFinite(pidGuess) && pidGuess > 0) pids.add(pidGuess);
+  }
+  return [...pids];
+}
+
+function listListenPidsFromMacNetstat(port: number): number[] {
+  const out = spawnText('netstat', ['-anv', '-p', 'tcp'], 15_000);
+  const pids = new Set<number>();
+  const portRe = new RegExp(`(?:^|[^0-9])${port}(?:[^0-9]|$)`);
+  for (const raw of out.split(/\r?\n/)) {
+    if (!/\bLISTEN\b/.test(raw) || !portRe.test(raw)) continue;
+    const named = raw.match(/([A-Za-z][\w.+-]*):(\d+)/);
+    const pid = Number.parseInt(named?.[2] ?? '', 10);
+    if (Number.isFinite(pid) && pid > 0) pids.add(pid);
   }
   return [...pids];
 }
