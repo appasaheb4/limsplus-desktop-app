@@ -10,7 +10,7 @@
  */
 const path = require('path');
 const { signAsync } = require('@electron/osx-sign');
-const { rewriteSymlinksInside } = require('../../scripts/rewrite-bundle-symlinks');
+const { rewriteSymlinksInside } = require('../../../scripts/rewrite-bundle-symlinks');
 
 exports.default = async function macAdhocSign(context) {
   if (context.electronPlatformName !== 'darwin') return;

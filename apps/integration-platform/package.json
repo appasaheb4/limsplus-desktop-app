@@ -1,6 +1,6 @@
 {
   "name": "limsplus-integration-platform",
-  "version": "1.0.51",
+  "version": "1.0.55",
   "private": true,
   "description": "Instrument connections, HL7 messages, instrument logs, and HL7 files.",
   "limsplusProduct": {
@@ -9,7 +9,10 @@
     "productName": "LIMSPLUS Integration Platform"
   },
   "eslintConfig": {
-    "extends": ["react-app", "react-app/jest"]
+    "extends": [
+      "react-app",
+      "react-app/jest"
+    ]
   },
   "scripts": {
     "dev": "cd ../limsplus-lite && yarn cross-env REACT_APP_PRODUCT=integration-platform LIMSPLUS_PRODUCT=integration-platform yarn dev",

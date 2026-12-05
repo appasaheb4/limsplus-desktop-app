@@ -34,7 +34,15 @@ function main() {
   electronPkg.build.appId = identity.appId;
   electronPkg.build.productName = productName;
   electronPkg.build.directories = electronPkg.build.directories || {};
-  electronPkg.build.directories.output = `dist/${productId}`;
+  electronPkg.build.directories.output = `../../build/${productId}`;
+  electronPkg.build.extraResources = extraResourcesFor(productId);
+  electronPkg.build.asarUnpack =
+    productId === 'integration-platform'
+      ? []
+      : [
+          '**/node_modules/mongodb-memory-server/**/*',
+          '**/node_modules/mongodb-memory-server-core/**/*',
+        ];
 
   if (electronPkg.build.nsis) {
     electronPkg.build.nsis.shortcutName = productName;
@@ -51,7 +59,44 @@ function main() {
   }
 
   fs.writeFileSync(electronPkgPath, `${JSON.stringify(electronPkg, null, 2)}\n`);
+  const packed = electronPkg.build.extraResources.map((item) => item.to).join(', ');
   console.info(`[product] ${productId} → ${productName} (${identity.appId})`);
+  console.info(`[product] resources: ${packed}`);
+}
+
+function extraResourcesFor(productId) {
+  const installIdentity = {
+    from: 'assets/install-identity.json',
+    to: 'install-identity.json',
+  };
+  if (productId === 'integration-platform') {
+    return [
+      {
+        from: '../integration-platform/resources/server/',
+        to: 'server/',
+        filter: ['**/*'],
+      },
+      installIdentity,
+    ];
+  }
+  return [
+    {
+      from: 'app/frontend',
+      to: 'portal-build',
+      filter: ['**/*'],
+    },
+    {
+      from: 'app/backend',
+      to: 'lite-backend',
+      filter: ['**/*'],
+    },
+    {
+      from: 'database',
+      to: 'database',
+      filter: ['**/*'],
+    },
+    installIdentity,
+  ];
 }
 
 main();

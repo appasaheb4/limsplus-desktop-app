@@ -1,6 +1,6 @@
 {
   "name": "limsplus-lite",
-  "version": "1.0.51",
+  "version": "1.0.55",
   "author": "Lakade Appasaheb",
   "description": "LimsPlus Lite",
   "limsplusProduct": {
@@ -69,7 +69,7 @@
   },
   "build": {
     "appId": "com.limsplus.lite",
-    "productName": "LIMSPLUS Lite 1.0.51",
+    "productName": "LIMSPLUS Lite 1.0.55",
     "copyright": "Copyright © 2026 LimsPlus",
     "publish": null,
     "extends": null,
@@ -80,23 +80,9 @@
     ],
     "files": [
       "build/**/*",
-      "electron/**/*",
-      {
-        "from": "../integration-platform/resources/server/",
-        "to": "Resources/server/",
-        "filter": [
-          "**/*"
-        ]
-      }
+      "electron/**/*"
     ],
     "extraResources": [
-      {
-        "from": "../integration-platform/resources/server/",
-        "to": "server/",
-        "filter": [
-          "**/*"
-        ]
-      },
       {
         "from": "app/frontend",
         "to": "portal-build",
@@ -125,7 +111,7 @@
     ],
     "directories": {
       "buildResources": "assets",
-      "output": "dist/limsplus-lite"
+      "output": "../../build/limsplus-lite"
     },
     "mac": {
       "identity": null,
@@ -168,7 +154,7 @@
       "allowElevation": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "LIMSPLUS Lite 1.0.51",
+      "shortcutName": "LIMSPLUS Lite 1.0.55",
       "uninstallDisplayName": "${productName}",
       "installerIcon": "assets/icon.ico",
       "uninstallerIcon": "assets/icon.ico",
@@ -177,7 +163,7 @@
       "include": "installer/nsis/installer.nsh"
     },
     "dmg": {
-      "title": "LIMSPLUS Lite 1.0.51",
+      "title": "LIMSPLUS Lite 1.0.55",
       "icon": "assets/icon.icns",
       "artifactName": "${productName}.${ext}",
       "contents": [

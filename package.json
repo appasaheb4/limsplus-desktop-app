@@ -1,6 +1,6 @@
 {
   "name": "limsplus-desktop-app",
-  "version": "1.0.51",
+  "version": "1.0.55",
   "main": "apps/limsplus-lite/build/electron/main.js",
   "scripts": {
     "bump-version-patch": "node scripts/bump-root-version-patch.js",
@@ -13,12 +13,14 @@
     "dump-database": "node scripts/dump-local-mongo.js",
     "dev:lite": "yarn --cwd apps/limsplus-lite dev",
     "dev:integration": "cross-env REACT_APP_PRODUCT=integration-platform LIMSPLUS_PRODUCT=integration-platform yarn --cwd apps/limsplus-lite dev",
+    "build": "node scripts/build-products.js",
     "build:win": "node scripts/build-products.js win",
     "build:mac": "node scripts/build-products.js mac",
     "build:win:lite": "node scripts/build-products.js win --only limsplus-lite",
     "build:win:integration": "node scripts/build-products.js win --only integration-platform",
     "build:mac:lite": "node scripts/build-products.js mac --only limsplus-lite",
     "build:mac:integration": "node scripts/build-products.js mac --only integration-platform",
+    "production": "node scripts/build-products.js --production",
     "production:win": "node scripts/build-products.js win --production",
     "production:mac": "node scripts/build-products.js mac --production",
     "start:win": "yarn run build-react && yarn run build:win:lite && yarn --cwd apps/limsplus-lite start",

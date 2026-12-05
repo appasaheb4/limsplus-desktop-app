@@ -11,7 +11,7 @@ const path = require('path');
 const https = require('https');
 
 const ROOT = path.join(__dirname, '..');
-const DIST_DIR = path.join(ROOT, 'apps', 'limsplus-lite', 'dist');
+const DIST_DIR = path.join(ROOT, 'dist');
 const STAGING_DIR = path.join(ROOT, '.deploy-artifacts');
 const REPO = 'appasaheb4/limsplus-desktop-app';
 
@@ -118,7 +118,7 @@ function collectArtifacts(version, dir) {
   return paths;
 }
 
-/** electron:build-mac and electron:build-win each delete client/dist, so keep installers aside. */
+/** Each platform build clears that product's root build folder, so keep installers aside. */
 function stashInstallers() {
   if (!fs.existsSync(DIST_DIR)) return;
   fs.mkdirSync(STAGING_DIR, { recursive: true });
