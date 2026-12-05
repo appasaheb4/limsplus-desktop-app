@@ -16,7 +16,7 @@ const serviceRoot = path.resolve(
 );
 const distSrc = path.join(serviceRoot, 'dist');
 const nmSrc = path.join(serviceRoot, 'node_modules');
-const dest = path.join(root, 'client', 'app', 'backend');
+const dest = path.join(root, 'apps', 'limsplus-lite', 'app', 'backend');
 
 function die(msg) {
   console.error(`copy-backend: ${msg}`);

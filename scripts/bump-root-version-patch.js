@@ -1,6 +1,6 @@
 /**
  * Canonical version: repo root package.json (patch +1).
- * Mirrors the new version into client/package.json for electron-builder.
+ * Mirrors the new version into both app package.json files.
  *
  * Skip: SKIP_VERSION_BUMP=1 yarn production:mac
  */
@@ -15,7 +15,13 @@ if (process.env.SKIP_VERSION_BUMP === '1' || process.env.SKIP_VERSION_BUMP === '
 
 const rootDir = path.join(__dirname, '..');
 const rootPkgPath = path.join(rootDir, 'package.json');
-const clientPkgPath = path.join(rootDir, 'client', 'package.json');
+const clientPkgPath = path.join(rootDir, 'apps', 'limsplus-lite', 'package.json');
+const integrationPkgPath = path.join(
+  rootDir,
+  'apps',
+  'integration-platform',
+  'package.json',
+);
 
 function bumpStrictPatch(version) {
   const core = String(version || '0.0.0').split('-')[0].split('+')[0];
@@ -42,9 +48,13 @@ function main() {
   clientPkg.version = next;
   writePkg(clientPkgPath, clientPkg);
 
+  const integrationPkg = JSON.parse(fs.readFileSync(integrationPkgPath, 'utf8'));
+  integrationPkg.version = next;
+  writePkg(integrationPkgPath, integrationPkg);
+
   require('./sync-lite-product-name.js');
 
-  console.info(`[version] bumped ${prev} → ${next} (root + client synced)`);
+  console.info(`[version] bumped ${prev} → ${next} (root + both apps synced)`);
 }
 
 main();

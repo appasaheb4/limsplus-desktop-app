@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { IntegrationPlatformService } from '../services';
-import { getReactAppLocalLoginCompany } from '../../../runtime/local-login-company';
+import { getReactAppLocalLoginCompany } from '../../../../limsplus-lite/src/runtime/local-login-company';
 import {
   copyText,
   downloadText,

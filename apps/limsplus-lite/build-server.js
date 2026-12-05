@@ -2,8 +2,11 @@ const { execSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 
-const serverDir = path.resolve(__dirname, '../server');
-const outputDir = path.resolve(__dirname, 'electron/server');
+const serverDir = path.resolve(__dirname, '../integration-platform/server');
+const outputDir = path.resolve(
+  __dirname,
+  '../integration-platform/resources/server',
+);
 const buildOutputDir = path.resolve(__dirname, 'build/electron/server');
 const pythonCmd = process.platform === 'win32' ? 'python' : 'python3';
 const serverBinary = process.platform === 'win32' ? 'server.exe' : 'server';

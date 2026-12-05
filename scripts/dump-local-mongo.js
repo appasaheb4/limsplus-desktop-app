@@ -13,7 +13,7 @@ const serviceRoot = path.resolve(
     path.join(root, '..', 'limsplus-service'),
 );
 const envPath = path.join(serviceRoot, '.env');
-const outDir = path.join(root, 'client', 'database', 'dump');
+const outDir = path.join(root, 'apps', 'limsplus-lite', 'database', 'dump');
 
 function die(msg) {
   console.error(`dump-database: ${msg}`);

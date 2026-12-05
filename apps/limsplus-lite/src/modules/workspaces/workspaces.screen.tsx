@@ -25,124 +25,43 @@ type User = {
   companyCode: string;
 };
 
-type DashboardSection = 'dashboard' | 'notifications' | 'clipboard';
+type DashboardSection =
+  | 'dashboard'
+  | 'pending-processing'
+  | 'pending-transmission'
+  | 'image-files'
+  | 'ftp'
+  | 'clipboard'
+  | 'notifications';
 
-type DummyNotification = {
-  id: string;
-  title: string;
-  message: string;
-  time: string;
-  read: boolean;
-  level: 'info' | 'warning' | 'error';
-};
-
-type DummyClipboardRow = {
-  id: string;
-  capturedAt: string;
-  source: string;
-  format: string;
-  rowCount: number;
-  preview: string;
-  status: 'parsed' | 'skipped' | 'error';
-};
-
-const DUMMY_NOTIFICATIONS: DummyNotification[] = [
-  {
-    id: 'n1',
-    title: 'Instrument queue cleared',
-    message:
-      'BC-7000 completed batch #4821. 14 samples moved to validated state.',
-    time: '2 min ago',
-    read: false,
-    level: 'info',
+const WORK_IN_PROGRESS: Record<
+  Exclude<DashboardSection, 'dashboard'>,
+  { title: string; detail: string }
+> = {
+  'pending-processing': {
+    title: 'Pending for Processing',
+    detail: 'Samples waiting to be processed on this workstation.',
   },
-  {
-    id: 'n2',
-    title: 'HL7 send retry',
-    message:
-      'Message ORU^R01 to LAB-INTERFACE-02 failed once; automatic retry scheduled in 30s.',
-    time: '18 min ago',
-    read: false,
-    level: 'warning',
+  'pending-transmission': {
+    title: 'Pending Result Transmission',
+    detail: 'Results waiting to be sent from this workstation.',
   },
-  {
-    id: 'n3',
-    title: 'Low disk space',
-    message:
-      'Data volume /archive is below 15% free. Consider running cleanup or extending storage.',
-    time: '1 hr ago',
-    read: true,
-    level: 'warning',
+  'image-files': {
+    title: 'Image Files',
+    detail: 'Browse image files stored for this workstation.',
   },
-  {
-    id: 'n4',
-    title: 'INTEGRATION PLATFORM heartbeat',
-    message: 'Platform responded OK. Last sync 2026-05-26T09:12:00Z.',
-    time: '3 hr ago',
-    read: true,
-    level: 'info',
+  ftp: {
+    title: 'FTP Locations',
+    detail: 'Configure FTP locations used by this workstation.',
   },
-  {
-    id: 'n5',
-    title: 'Parser schema mismatch',
-    message:
-      'Clipboard payload line 3 expected column HCT, found HGB. Row stored as quarantine.',
-    time: 'Yesterday',
-    read: true,
-    level: 'error',
+  clipboard: {
+    title: 'Clipboard Parser',
+    detail: 'Read and parse values copied from instruments and spreadsheets.',
   },
-];
-
-const DUMMY_CLIPBOARD_ROWS: DummyClipboardRow[] = [
-  {
-    id: 'c1',
-    capturedAt: '2026-05-26 10:42:11',
-    source: 'Excel export',
-    format: 'TSV',
-    rowCount: 24,
-    preview: 'SampleId\\tWBC\\tRBC\\tHGB\\nS-1001\\t7.2\\t4.61\\t14.1',
-    status: 'parsed',
+  notifications: {
+    title: 'Notification',
+    detail: 'Alerts from LIMSPLUS Lite and this workstation.',
   },
-  {
-    id: 'c2',
-    capturedAt: '2026-05-26 10:39:02',
-    source: 'Browser table',
-    format: 'HTML table',
-    rowCount: 6,
-    preview: '<table><tr><th>Acc</th><th>Test</th></tr>...</table>',
-    status: 'parsed',
-  },
-  {
-    id: 'c3',
-    capturedAt: '2026-05-26 10:35:55',
-    source: 'Instrument text',
-    format: 'Fixed-width',
-    rowCount: 1,
-    preview: '20260526103545  S-9921  GLU  92  mg/dL',
-    status: 'skipped',
-  },
-  {
-    id: 'c4',
-    capturedAt: '2026-05-26 10:21:18',
-    source: 'CSV paste',
-    format: 'CSV',
-    rowCount: 0,
-    preview:
-      'Patient,Name,DOB | "O\'Brien, Ann",1984-03-01 — delimiter parse error',
-    status: 'error',
-  },
-];
-
-const levelStyles: Record<DummyNotification['level'], string> = {
-  info: 'bg-sky-900/50 text-sky-200 border-sky-700/60',
-  warning: 'bg-amber-900/40 text-amber-100 border-amber-700/50',
-  error: 'bg-rose-900/40 text-rose-100 border-rose-700/50',
-};
-
-const statusStyles: Record<DummyClipboardRow['status'], string> = {
-  parsed: 'text-emerald-400',
-  skipped: 'text-amber-400',
-  error: 'text-rose-400',
 };
 
 type LimsLiteProgressFromMain =
@@ -193,6 +112,7 @@ const Workspaces = observer(({ activationProfile: activationProfileProp = null }
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [activeSection, setActiveSection] =
     useState<DashboardSection>('dashboard');
+  const [reportsOpen, setReportsOpen] = useState(true);
   const [signedInUserId, setSignedInUserId] = useState<string | null>(null);
   const [activationProfile, setActivationProfile] =
     useState<DesktopActivationProfile | null>(
@@ -373,8 +293,6 @@ const Workspaces = observer(({ activationProfile: activationProfileProp = null }
     }
   };
 
-  const unreadCount = DUMMY_NOTIFICATIONS.filter((n) => !n.read).length;
-
   const openOfflineLimsPlusLite = async () => {
     if (limsLiteInFlight.current) {
       return;
@@ -517,8 +435,10 @@ const Workspaces = observer(({ activationProfile: activationProfileProp = null }
     }
   };
 
+  const liteBusy = limsLiteSetup.loading || limsLiteOpening.active;
+
   return (
-    <div className='flex flex-col w-full min-h-screen bg-[#1a1a1a] text-gray-100'>
+    <div className='ll-shell'>
       <header className='header justify-between w-full'>
         <div className='flex items-center gap-3'>
           <span className='text-lg font-semibold tracking-tight text-white'>
@@ -665,262 +585,110 @@ const Workspaces = observer(({ activationProfile: activationProfileProp = null }
         </div>
       </header>
 
-      <div className='flex flex-1 min-h-0'>
-        <aside className='sidebar flex flex-col' aria-label='Main navigation'>
-          <div className='sidebar-nav-label'>Views</div>
-          <button
-            type='button'
-            className={`sidebar-nav-item ${activeSection === 'dashboard' ? 'active' : ''}`}
-            onClick={() => setActiveSection('dashboard')}
-          >
-            Dashboard
-          </button>
-          <button
-            type='button'
-            className={`sidebar-nav-item ${activeSection === 'notifications' ? 'active' : ''}`}
-            onClick={() => setActiveSection('notifications')}
-          >
-            Notification
-            {unreadCount > 0 && (
-              <span className='ml-2 inline-flex min-w-[1.25rem] justify-center rounded-full bg-[#00bcd4] px-1.5 text-xs font-bold text-[#1a1a1a]'>
-                {unreadCount}
-              </span>
-            )}
-          </button>
-          <button
-            type='button'
-            className={`sidebar-nav-item ${activeSection === 'clipboard' ? 'active' : ''}`}
-            onClick={() => setActiveSection('clipboard')}
-          >
-            Clipboard Parser
-          </button>
-          {hasActivationProfileContent(activationProfile) && (
-            <div className='mt-auto border-t border-white/10 pt-4'>
-              <div className='sidebar-nav-label'>Licensed company</div>
-              <p className='px-3 text-sm font-semibold text-white'>
-                {activationProfileLabel(activationProfile)}
-              </p>
-              {(activationProfile.code || activationProfile.companyCode) && (
-                <p className='px-3 pb-1 text-xs text-gray-500'>
-                  Code:{' '}
-                  {String(
-                    activationProfile.code ?? activationProfile.companyCode,
-                  )}
-                </p>
-              )}
-              {activationProfile.environment && (
-                <p className='px-3 pb-2 text-xs text-gray-500'>
-                  Env: {String(activationProfile.environment)}
-                </p>
-              )}
+      <div className='ll-body'>
+        <aside className='ll-side' aria-label='LIMSPLUS Lite'>
+          <div className='ll-brand'>
+            <span>LIMSPLUS</span>
+            <strong>Lite</strong>
+          </div>
+          <nav className='ll-menu'>
+            <button
+              type='button'
+              className={`ll-nav ${activeSection === 'dashboard' ? 'is-on' : ''}`}
+              onClick={() => setActiveSection('dashboard')}
+            >
+              Dashboard
+            </button>
+            <button
+              type='button'
+              className={`ll-nav ll-parent ${reportsOpen ? 'is-open' : ''}`}
+              aria-expanded={reportsOpen}
+              onClick={() => setReportsOpen((open) => !open)}
+            >
+              <span>Reports</span>
+              <i aria-hidden='true' />
+            </button>
+            <div className={`ll-sub ${reportsOpen ? 'is-open' : ''}`}>
+              <div className='ll-sub-inner'>
+                <button
+                  type='button'
+                  className={`ll-sub-item ${activeSection === 'pending-processing' ? 'is-on' : ''}`}
+                  onClick={() => setActiveSection('pending-processing')}
+                >
+                  Pending for Processing
+                </button>
+                <button
+                  type='button'
+                  className={`ll-sub-item ${activeSection === 'pending-transmission' ? 'is-on' : ''}`}
+                  onClick={() => setActiveSection('pending-transmission')}
+                >
+                  Result Transmission
+                </button>
+              </div>
             </div>
-          )}
+            <button
+              type='button'
+              className={`ll-nav ${activeSection === 'image-files' ? 'is-on' : ''}`}
+              onClick={() => setActiveSection('image-files')}
+            >
+              Image Files
+            </button>
+            <button
+              type='button'
+              className='ll-nav'
+              onClick={() => setBackupRestoreOpen(true)}
+            >
+              Backup/Restore
+            </button>
+            <button
+              type='button'
+              className={`ll-nav ${activeSection === 'ftp' ? 'is-on' : ''}`}
+              onClick={() => setActiveSection('ftp')}
+            >
+              FTP Locations
+            </button>
+            <button
+              type='button'
+              className={`ll-nav ${activeSection === 'clipboard' ? 'is-on' : ''}`}
+              onClick={() => setActiveSection('clipboard')}
+            >
+              Clipboard Parser
+            </button>
+            <button
+              type='button'
+              className={`ll-nav ${activeSection === 'notifications' ? 'is-on' : ''}`}
+              onClick={() => setActiveSection('notifications')}
+            >
+              Notification
+            </button>
+          </nav>
+          <LiteSystem
+            company={companyLabel}
+            code={
+              activationProfile?.code || activationProfile?.companyCode
+                ? String(activationProfile.code ?? activationProfile.companyCode)
+                : ''
+            }
+            environment={
+              activationProfile?.environment
+                ? String(activationProfile.environment)
+                : ''
+            }
+          />
         </aside>
-        <main className='flex-1 overflow-auto bg-gradient-to-br from-[#1e293b] via-[#1a1a24] to-[#312e81]'>
-          {activeSection === 'dashboard' && (
-            <div className='p-4'>
-              <div className='mb-4 rounded-lg border border-white/10 bg-black/20 p-4 backdrop-blur-sm'>
-                <h1 className='text-lg font-semibold text-white'>
-                  {companyLabel ? `Welcome ${companyLabel}` : 'Dashboard'}
-                </h1>
-                <p className='mt-1 text-sm text-gray-400'>
-                  {companyLabel
-                    ? `Workspaces, reports, and local configuration for ${companyLabel}.`
-                    : 'Workspaces, reports, and local configuration shortcuts.'}
-                </p>
-                <div className='mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3'>
-                  <div className='rounded-md border border-white/10 bg-white/5 px-4 py-3'>
-                    <p className='text-xs uppercase tracking-wide text-gray-500'>
-                      Dummy stat
-                    </p>
-                    <p className='text-2xl font-bold text-[#00bcd4]'>12</p>
-                    <p className='text-xs text-gray-400'>Items in queue</p>
-                  </div>
-                  <div className='rounded-md border border-white/10 bg-white/5 px-4 py-3'>
-                    <p className='text-xs uppercase tracking-wide text-gray-500'>
-                      Dummy stat
-                    </p>
-                    <p className='text-2xl font-bold text-emerald-400'>3</p>
-                    <p className='text-xs text-gray-400'>Active instruments</p>
-                  </div>
-                  <div className='rounded-md border border-white/10 bg-white/5 px-4 py-3'>
-                    <p className='text-xs uppercase tracking-wide text-gray-500'>
-                      Dummy stat
-                    </p>
-                    <p className='text-2xl font-bold text-amber-300'>98%</p>
-                    <p className='text-xs text-gray-400'>Uptime (sample)</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className='gap-4 grid grid-cols-1 md:grid-cols-3'>
-                <div className='bg-[#2a2a2a] p-2 rounded-md'>
-                  <div className='bg-[#00bcd4] p-3 text-center rounded-md mb-4 text-[#1a1a1a] font-semibold'>
-                    Workspaces
-                  </div>
-                  <div className='flex flex-col gap-2'>
-                    <button
-                      className='item'
-                      onClick={() => {
-                        ipcRenderer.send(
-                          'navigate-to-integration-platform',
-                          '/integration-platform',
-                        );
-                      }}
-                    >
-                      INTEGRATION PLATFORM
-                    </button>
-                    <button
-                      type='button'
-                      className={`item ${limsLiteSetup.loading || limsLiteOpening.active ? 'cursor-wait opacity-70 pointer-events-none' : ''}`}
-                      disabled={limsLiteSetup.loading || limsLiteOpening.active}
-                      onClick={() => void openOfflineLimsPlusLite()}
-                    >
-                      {limsLiteSetup.loading
-                        ? 'Preparing LIMSPLUS Lite…'
-                        : limsLiteOpening.active
-                          ? 'Opening LIMSPLUS Lite…'
-                          : 'LIMSPLUS Lite'}
-                    </button>
-                    <button className='item'>HL7 Message</button>
-                  </div>
-                </div>
-                <div className='bg-[#2a2a2a] p-2 rounded-md'>
-                  <div className='bg-[#00bcd4] p-3 text-center rounded-md mb-4 text-[#1a1a1a] font-semibold'>
-                    Reports
-                  </div>
-                  <div className='flex flex-col gap-2'>
-                    <button className='item'>Pending for Processing</button>
-                    <button className='item'>Pending Result Transmission</button>
-                    <button className='item'>Pending HL7 Message</button>
-                  </div>
-                </div>
-                <div className='bg-[#2a2a2a] p-2 rounded-md'>
-                  <div className='bg-[#00bcd4] p-3 text-center rounded-md mb-4 text-[#1a1a1a] font-semibold'>
-                    Configurations
-                  </div>
-                  <div className='flex flex-col gap-2'>
-                    <button
-                      className='item'
-                      onClick={async () => {
-                        const checkFileExists = async (filePath: string) => {
-                          return await ipcRenderer.invoke(
-                            'check-file-exists',
-                            filePath,
-                          );
-                        };
-                        const filePath =
-                          (await ipcRenderer.invoke('get-user-data-path')) +
-                          '/instrument-logs/instrument-logs.txt';
-                        const fileExists = await checkFileExists(filePath);
-                        if (fileExists) {
-                          await ipcRenderer.invoke('open-file', filePath);
-                        } else {
-                          alert('Log file does not exist');
-                        }
-                      }}
-                    >
-                      Instrument Logs
-                    </button>
-                    <button className='item'>Image Files</button>
-                    <button className='item'>HL7 Files</button>
-                    <button
-                      type='button'
-                      className='item'
-                      onClick={() => setBackupRestoreOpen(true)}
-                    >
-                      Backup/Restore
-                    </button>
-                    <button className='item'>FTP Locations</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeSection === 'notifications' && (
-            <div className='p-4 max-w-4xl'>
-              <div className='mb-6'>
-                <h1 className='text-xl font-semibold text-white'>
-                  Notifications
-                </h1>
-                <p className='text-sm text-gray-400'>
-                  Sample feed for the desktop connector (dummy data).
-                </p>
-              </div>
-              <ul className='space-y-3'>
-                {DUMMY_NOTIFICATIONS.map((n) => (
-                  <li
-                    key={n.id}
-                    className={`rounded-lg border p-4 ${levelStyles[n.level]} ${n.read ? 'opacity-80' : ''}`}
-                  >
-                    <div className='flex flex-wrap items-start justify-between gap-2'>
-                      <div className='flex items-center gap-2'>
-                        {!n.read && (
-                          <span className='h-2 w-2 shrink-0 rounded-full bg-[#00bcd4]' />
-                        )}
-                        <span className='font-semibold'>{n.title}</span>
-                      </div>
-                      <span className='text-xs text-gray-400'>{n.time}</span>
-                    </div>
-                    <p className='mt-2 text-sm text-gray-300'>{n.message}</p>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {activeSection === 'clipboard' && (
-            <div className='p-4'>
-              <div className='mb-6 max-w-5xl'>
-                <h1 className='text-xl font-semibold text-white'>
-                  Clipboard Parser
-                </h1>
-                <p className='text-sm text-gray-400'>
-                  Recent captures (dummy). Wire this to your parser service when
-                  ready.
-                </p>
-              </div>
-              <div className='overflow-x-auto rounded-lg border border-white/10 bg-black/25'>
-                <table className='min-w-full text-left text-sm text-gray-300'>
-                  <thead>
-                    <tr className='border-b border-white/10 bg-black/40 text-xs uppercase tracking-wide text-gray-500'>
-                      <th className='px-4 py-3'>Captured</th>
-                      <th className='px-4 py-3'>Source</th>
-                      <th className='px-4 py-3'>Format</th>
-                      <th className='px-4 py-3'>Rows</th>
-                      <th className='px-4 py-3'>Status</th>
-                      <th className='px-4 py-3'>Preview</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {DUMMY_CLIPBOARD_ROWS.map((row, i) => (
-                      <tr
-                        key={row.id}
-                        className={
-                          i % 2 === 0 ? 'bg-white/5' : 'bg-transparent'
-                        }
-                      >
-                        <td className='whitespace-nowrap px-4 py-3 font-mono text-xs text-gray-400'>
-                          {row.capturedAt}
-                        </td>
-                        <td className='px-4 py-3'>{row.source}</td>
-                        <td className='px-4 py-3'>{row.format}</td>
-                        <td className='px-4 py-3 tabular-nums'>{row.rowCount}</td>
-                        <td
-                          className={`px-4 py-3 font-medium capitalize ${statusStyles[row.status]}`}
-                        >
-                          {row.status}
-                        </td>
-                        <td className='max-w-xs truncate px-4 py-3 font-mono text-xs text-gray-500'>
-                          {row.preview}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+        <main className='ll-main'>
+          {activeSection === 'dashboard' ? (
+            <LiteHome
+              company={companyLabel}
+              busy={liteBusy}
+              preparing={limsLiteSetup.loading}
+              opening={limsLiteOpening.active}
+              onOpen={() => void openOfflineLimsPlusLite()}
+              onBackup={() => setBackupRestoreOpen(true)}
+              onOpenPage={setActiveSection}
+            />
+          ) : (
+            <WorkInProgress {...WORK_IN_PROGRESS[activeSection]} />
           )}
         </main>
       </div>
@@ -1123,5 +891,193 @@ const Workspaces = observer(({ activationProfile: activationProfileProp = null }
     </div>
   );
 });
+
+function LiteHome({
+  company,
+  busy,
+  preparing,
+  opening,
+  onOpen,
+  onBackup,
+  onOpenPage,
+}: {
+  company: string | null;
+  busy: boolean;
+  preparing: boolean;
+  opening: boolean;
+  onOpen: () => void;
+  onBackup: () => void;
+  onOpenPage: (page: DashboardSection) => void;
+}) {
+  const liteLabel = preparing
+    ? 'Preparing LIMSPLUS Lite…'
+    : opening
+      ? 'Opening LIMSPLUS Lite…'
+      : 'Open LIMSPLUS Lite';
+
+  return (
+    <div className='ll-home'>
+      <header className='ll-hero'>
+        <p>Workstation</p>
+        <h1>{company ? `Welcome, ${company}` : 'LIMSPLUS Lite'}</h1>
+        <span>
+          {company
+            ? `Open the lab workspace for ${company}, then review reports from this dashboard.`
+            : 'Open the lab workspace, then review reports from this dashboard.'}
+        </span>
+        <button type='button' disabled={busy} onClick={onOpen}>
+          {liteLabel}
+        </button>
+      </header>
+
+      <section className='ll-panel' aria-label='Reports'>
+        <div className='ll-panel-head'>
+          <h2>Reports</h2>
+          <span>Submenu</span>
+        </div>
+        <div className='ll-report-row'>
+          <button type='button' className='ll-card' onClick={() => onOpenPage('pending-processing')}>
+            <strong>Pending for Processing</strong>
+            <em>Samples waiting on this workstation</em>
+            <span>Work in progress</span>
+          </button>
+          <button type='button' className='ll-card' onClick={() => onOpenPage('pending-transmission')}>
+            <strong>Pending Result Transmission</strong>
+            <em>Results waiting to be sent</em>
+            <span>Work in progress</span>
+          </button>
+        </div>
+      </section>
+
+      <section className='ll-panel' aria-label='Configurations'>
+        <div className='ll-panel-head'>
+          <h2>Configurations</h2>
+          <span>Workstation</span>
+        </div>
+        <div className='ll-report-row'>
+          <button type='button' className='ll-card is-live' onClick={onBackup}>
+            <strong>Backup/Restore</strong>
+            <em>Save or restore this workstation database</em>
+            <span>Ready</span>
+          </button>
+          <button type='button' className='ll-card' onClick={() => onOpenPage('image-files')}>
+            <strong>Image Files</strong>
+            <em>Images stored for this workstation</em>
+            <span>Work in progress</span>
+          </button>
+          <button type='button' className='ll-card' onClick={() => onOpenPage('ftp')}>
+            <strong>FTP Locations</strong>
+            <em>File transfer locations for this workstation</em>
+            <span>Work in progress</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function WorkInProgress({ title, detail }: { title: string; detail: string }) {
+  return (
+    <section className='ll-wip' key={title}>
+      <div className='ll-wip-orb' aria-hidden='true' />
+      <div className='ll-wip-card'>
+        <div className='ll-wip-ring' aria-hidden='true'>
+          <i />
+        </div>
+        <p>Work in progress</p>
+        <h1>{title}</h1>
+        <span>{detail}</span>
+        <strong>This feature is a work in progress.</strong>
+      </div>
+    </section>
+  );
+}
+
+function LiteSystem({
+  company,
+  code,
+  environment,
+}: {
+  company: string | null;
+  code: string;
+  environment: string;
+}) {
+  const [system] = useState(readLiteSystem);
+  const [online, setOnline] = useState(
+    typeof navigator === 'undefined' ? true : navigator.onLine,
+  );
+
+  useEffect(() => {
+    const markOnline = () => setOnline(true);
+    const markOffline = () => setOnline(false);
+    window.addEventListener('online', markOnline);
+    window.addEventListener('offline', markOffline);
+    return () => {
+      window.removeEventListener('online', markOnline);
+      window.removeEventListener('offline', markOffline);
+    };
+  }, []);
+
+  const initial = system.username.slice(0, 2).toUpperCase();
+
+  return (
+    <footer className='ll-sys' aria-label='System details'>
+      <div className={`ll-sys-status ${online ? 'is-online' : ''}`}>
+        <i />
+        <span>{online ? 'Online' : 'Offline'}</span>
+      </div>
+      <div className='ll-sys-user'>
+        <b aria-hidden='true'>{initial}</b>
+        <div>
+          <strong>Welcome, {system.username}</strong>
+          <em>{company || 'System user'}</em>
+        </div>
+      </div>
+      <dl>
+        <div>
+          <dt>Username</dt>
+          <dd>{system.username}</dd>
+        </div>
+        <div>
+          <dt>Operating system</dt>
+          <dd>{system.osLabel}</dd>
+        </div>
+        {code ? (
+          <div>
+            <dt>Company</dt>
+            <dd>{code}</dd>
+          </div>
+        ) : null}
+        {environment ? (
+          <div>
+            <dt>Environment</dt>
+            <dd>{environment}</dd>
+          </div>
+        ) : null}
+      </dl>
+    </footer>
+  );
+}
+
+function readLiteSystem(): { username: string; osLabel: string } {
+  try {
+    const os = window.require('os') as typeof import('os');
+    const platform = os.platform();
+    const osName =
+      platform === 'darwin'
+        ? 'macOS'
+        : platform === 'win32'
+          ? 'Windows'
+          : platform === 'linux'
+            ? 'Linux'
+            : platform;
+    return {
+      username: os.userInfo().username || 'User',
+      osLabel: `${osName} ${os.release()}`,
+    };
+  } catch {
+    return { username: 'User', osLabel: 'Unknown OS' };
+  }
+}
 
 export default Workspaces;

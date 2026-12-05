@@ -628,6 +628,7 @@ function startIntegrationPlatformPythonServer(): void {
       '..',
       '..',
       '..',
+      'integration-platform',
       'server',
       'main.py',
     );

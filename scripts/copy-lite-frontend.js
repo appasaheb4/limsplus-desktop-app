@@ -14,7 +14,7 @@ const portalRoot = path.resolve(
     path.join(root, '..', 'limsplus-portal'),
 );
 const buildSrc = path.join(portalRoot, 'build');
-const dest = path.join(root, 'client', 'app', 'frontend');
+const dest = path.join(root, 'apps', 'limsplus-lite', 'app', 'frontend');
 
 function die(msg) {
   console.error(`copy-frontend: ${msg}`);

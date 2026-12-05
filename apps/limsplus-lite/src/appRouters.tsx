@@ -1,7 +1,7 @@
 // Legacy route table — runtime entry uses App.tsx (activation gate → dashboard).
 import App from './App';
 import Workspaces from './modules/workspaces/workspaces.screen';
-import IntegrationPlatform from './modules/integration-platform/integrationPlatform.screen';
+import IntegrationPlatform from '../../integration-platform/src/integration-platform/integrationPlatform.screen';
 
 const routes = [
   {

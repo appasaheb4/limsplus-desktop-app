@@ -1,15 +1,16 @@
 /node_modules
 /dist
 /build
-/client/release-builds
-/client/node_modules
-/client/build
-/client/dist
+/apps/limsplus-lite/release-builds
+/apps/limsplus-lite/node_modules
+/apps/limsplus-lite/build
+/apps/limsplus-lite/dist
 /.deploy-artifacts
-/client/database/*
-/client/assets/install-identity.json
-/server/dist
-/server/build
-/server/server.spec
-/server/__pycache__
+/apps/limsplus-lite/database/*
+/apps/limsplus-lite/assets/install-identity.json
+/apps/integration-platform/server/dist
+/apps/integration-platform/server/build
+/apps/integration-platform/server/server.spec
+/apps/integration-platform/server/__pycache__
+/apps/integration-platform/resources/server
 

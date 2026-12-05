@@ -11,8 +11,7 @@ const path = require('path');
 const https = require('https');
 
 const ROOT = path.join(__dirname, '..');
-const CLIENT = path.join(ROOT, 'client');
-const DIST_DIR = path.join(CLIENT, 'dist');
+const DIST_DIR = path.join(ROOT, 'apps', 'limsplus-lite', 'dist');
 const STAGING_DIR = path.join(ROOT, '.deploy-artifacts');
 const REPO = 'appasaheb4/limsplus-desktop-app';
 
@@ -87,23 +86,28 @@ function headSha() {
   return String(result.stdout || '').trim();
 }
 
+function walkFiles(dir, found = []) {
+  if (!fs.existsSync(dir)) return found;
+  for (const name of fs.readdirSync(dir)) {
+    const filePath = path.join(dir, name);
+    const st = fs.statSync(filePath);
+    if (st.isDirectory()) walkFiles(filePath, found);
+    else found.push(filePath);
+  }
+  return found;
+}
+
 function collectArtifacts(version, dir) {
   if (!fs.existsSync(dir)) {
     log(`build output directory not found: ${dir}`);
     return [];
   }
-  const names = fs.readdirSync(dir);
-  const selected = names.filter((name) => {
-    const lower = name.toLowerCase();
-    return (
-      name.includes(version) &&
-      (lower.endsWith('.dmg') || lower.endsWith('.exe'))
-    );
-  });
-
   const paths = [];
-  for (const name of selected) {
-    const filePath = path.join(dir, name);
+  for (const filePath of walkFiles(dir)) {
+    const name = path.basename(filePath);
+    const lower = name.toLowerCase();
+    if (!name.includes(version)) continue;
+    if (!lower.endsWith('.dmg') && !lower.endsWith('.exe')) continue;
     const st = fs.statSync(filePath);
     if (!st.isFile() || st.size === 0) {
       log(`skipping missing or empty artifact: ${filePath}`);
@@ -118,14 +122,14 @@ function collectArtifacts(version, dir) {
 function stashInstallers() {
   if (!fs.existsSync(DIST_DIR)) return;
   fs.mkdirSync(STAGING_DIR, { recursive: true });
-  for (const name of fs.readdirSync(DIST_DIR)) {
+  for (const from of walkFiles(DIST_DIR)) {
+    const name = path.basename(from);
     const lower = name.toLowerCase();
     if (!lower.endsWith('.dmg') && !lower.endsWith('.exe')) continue;
-    const from = path.join(DIST_DIR, name);
     const to = path.join(STAGING_DIR, name);
     fs.copyFileSync(from, to);
     const size = fs.statSync(to).size;
-    log(`kept ${name} (${size} bytes) — same file production:mac / production:win writes`);
+    log(`kept ${name} (${size} bytes)`);
   }
 }
 

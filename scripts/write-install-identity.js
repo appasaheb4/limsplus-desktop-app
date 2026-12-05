@@ -6,8 +6,8 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const clientPkgPath = path.join(__dirname, '..', 'client', 'package.json');
-const outPath = path.join(__dirname, '..', 'client', 'assets', 'install-identity.json');
+const clientPkgPath = path.join(__dirname, '..', 'apps', 'limsplus-lite', 'package.json');
+const outPath = path.join(__dirname, '..', 'apps', 'limsplus-lite', 'assets', 'install-identity.json');
 
 function main() {
   const clientPkg = JSON.parse(fs.readFileSync(clientPkgPath, 'utf8'));

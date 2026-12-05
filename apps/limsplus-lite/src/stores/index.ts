@@ -1,5 +1,5 @@
 import React from 'react';
-import { IntegrationPlatformStore } from '../modules/integration-platform/store/integrationPlatform.store';
+import { IntegrationPlatformStore } from '../../../integration-platform/src/integration-platform/store/integrationPlatform.store';
 export class Stores {
   private isLoading: boolean;
   integrationPlatformStore: IntegrationPlatformStore;

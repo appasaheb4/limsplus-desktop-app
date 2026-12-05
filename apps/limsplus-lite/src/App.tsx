@@ -5,7 +5,8 @@ import {
   Navigate,
 } from 'react-router-dom';
 import Workspaces from './modules/workspaces/workspaces.screen';
-import IntegrationPlatform from './modules/integration-platform/integrationPlatform.screen';
+import IntegrationPlatform from '../../integration-platform/src/integration-platform/integrationPlatform.screen';
+import IntegrationDashboard from '../../integration-platform/src/integration-dashboard.screen';
 import ActivationKeyGate from './modules/license-activation/activation-key-gate.component';
 
 import { stores } from './stores';
@@ -22,6 +23,8 @@ import {
 } from './runtime/local-login-company';
 
 const { ipcRenderer } = window.require('electron');
+const isIntegrationProduct =
+  process.env.REACT_APP_PRODUCT === 'integration-platform';
 
 type DashboardWithWelcomeProps = {
   activationProfile: DesktopActivationProfile | null;
@@ -74,7 +77,9 @@ function App() {
       .invoke('get-license-activation-status')
       .then((res: { activated?: boolean; activationProfile?: unknown }) => {
         if (cancelled) return;
-        setLicenseReady(res?.activated ? 'activated' : 'required');
+        if (!isIntegrationProduct) {
+          setLicenseReady(res?.activated ? 'activated' : 'required');
+        }
         const profile = res?.activationProfile as DesktopActivationProfile | null;
         const next = hasActivationProfileContent(profile) ? profile : null;
         setActivationProfile(next);
@@ -83,7 +88,7 @@ function App() {
         else void refreshLocalLoginCompanyFromStore();
       })
       .catch(() => {
-        if (!cancelled) setLicenseReady('required');
+        if (!cancelled && !isIntegrationProduct) setLicenseReady('required');
       });
     return () => {
       cancelled = true;
@@ -92,6 +97,7 @@ function App() {
 
   useEffect(() => {
     const onLicenseCleared = () => {
+      if (isIntegrationProduct) return;
       setLicenseReady('required');
       setActivationProfile(null);
     };
@@ -113,10 +119,29 @@ function App() {
     };
   }, []);
 
-  if (licenseReady === 'checking') {
+  if (!isIntegrationProduct && licenseReady === 'checking') {
     return (
       <div className='flex min-h-screen w-full items-center justify-center bg-[#1a1a1a] text-sm text-gray-400'>
         Loading…
+      </div>
+    );
+  }
+
+  if (isIntegrationProduct) {
+    return (
+      <div className='flex'>
+        <Router>
+          <Routes>
+            <Route path='/' element={<Navigate to='/dashboard' replace />} />
+            <Route path='/login' element={<Navigate to='/dashboard' replace />} />
+            <Route path='/dashboard' element={<IntegrationDashboard />} />
+            <Route
+              path='/integration-platform'
+              element={<IntegrationPlatform />}
+            />
+            <Route path='*' element={<Navigate to='/dashboard' replace />} />
+          </Routes>
+        </Router>
       </div>
     );
   }
@@ -141,10 +166,6 @@ function App() {
               element={
                 <DashboardWithWelcome activationProfile={activationProfile} />
               }
-            />
-            <Route
-              path='/integration-platform'
-              element={<IntegrationPlatform />}
             />
             <Route path='*' element={<Navigate to='/dashboard' replace />} />
           </Routes>
