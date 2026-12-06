@@ -5,7 +5,7 @@
  * production:win reuses the version production:mac just saved so both
  * installers match. The next deploy bumps again inside production:mac.
  */
-const { spawnSync } = require('child_process');
+const {spawnSync} = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
@@ -74,7 +74,9 @@ function findGh() {
 }
 
 function readVersion() {
-  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const pkg = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'),
+  );
   const version = String(pkg.version || '').trim();
   if (!version) die('could not read version from package.json');
   return version;
@@ -121,7 +123,7 @@ function collectArtifacts(version, dir) {
 /** Each platform build clears that product's root build folder, so keep installers aside. */
 function stashInstallers() {
   if (!fs.existsSync(DIST_DIR)) return;
-  fs.mkdirSync(STAGING_DIR, { recursive: true });
+  fs.mkdirSync(STAGING_DIR, {recursive: true});
   for (const from of walkFiles(DIST_DIR)) {
     const name = path.basename(from);
     const lower = name.toLowerCase();
@@ -159,7 +161,8 @@ function publishWithGh(gh, tag, files, title, notes, target) {
     '--target',
     target,
   ]);
-  if (result.status !== 0) die(`gh release create failed (exit ${result.status})`);
+  if (result.status !== 0)
+    die(`gh release create failed (exit ${result.status})`);
 }
 
 function getToken() {
@@ -172,10 +175,16 @@ function apiErrorMessage(response) {
     response.json &&
     typeof response.json.message === 'string' &&
     response.json.message;
-  return message ? `HTTP ${response.status}: ${message}` : `HTTP ${response && response.status}`;
+  return message
+    ? `HTTP ${response.status}: ${message}`
+    : `HTTP ${response && response.status}`;
 }
 
-function githubRequest(method, requestPath, { token, body, hostname, headers } = {}) {
+function githubRequest(
+  method,
+  requestPath,
+  {token, body, hostname, headers} = {},
+) {
   return new Promise((resolve, reject) => {
     const payload =
       body == null ? null : Buffer.isBuffer(body) ? body : JSON.stringify(body);
@@ -187,7 +196,8 @@ function githubRequest(method, requestPath, { token, body, hostname, headers } =
     };
     if (token) reqHeaders.Authorization = `Bearer ${token}`;
     if (payload) {
-      reqHeaders['Content-Type'] = reqHeaders['Content-Type'] || 'application/json';
+      reqHeaders['Content-Type'] =
+        reqHeaders['Content-Type'] || 'application/json';
       reqHeaders['Content-Length'] = Buffer.byteLength(payload);
     }
     const req = https.request(
@@ -209,7 +219,7 @@ function githubRequest(method, requestPath, { token, body, hostname, headers } =
           } catch {
             json = null;
           }
-          resolve({ status: res.statusCode, json, text, raw });
+          resolve({status: res.statusCode, json, text, raw});
         });
       },
     );
@@ -231,7 +241,7 @@ async function publishWithApi(tag, files, title, notes, target) {
   const list = await githubRequest(
     'GET',
     `/repos/${REPO}/releases/tags/${encodeURIComponent(tag)}`,
-    { token },
+    {token},
   );
   let release = list.status === 200 ? list.json : null;
 
@@ -248,7 +258,9 @@ async function publishWithApi(tag, files, title, notes, target) {
       },
     });
     if (created.status !== 201) {
-      die(`GitHub API failed to create release ${tag} (${apiErrorMessage(created)})`);
+      die(
+        `GitHub API failed to create release ${tag} (${apiErrorMessage(created)})`,
+      );
     }
     release = created.json;
     log(`created release ${tag}`);
@@ -268,7 +280,7 @@ async function publishWithApi(tag, files, title, notes, target) {
       const del = await githubRequest(
         'DELETE',
         `/repos/${REPO}/releases/assets/${existing.id}`,
-        { token },
+        {token},
       );
       if (del.status !== 204 && del.status !== 200) {
         die(
@@ -282,7 +294,7 @@ async function publishWithApi(tag, files, title, notes, target) {
       token,
       body: data,
       hostname: 'uploads.github.com',
-      headers: { 'Content-Type': 'application/octet-stream' },
+      headers: {'Content-Type': 'application/octet-stream'},
     });
     if (uploaded.status !== 201) {
       die(`GitHub API failed to upload ${name} (${apiErrorMessage(uploaded)})`);
@@ -303,11 +315,16 @@ async function publish(tag, files, title, notes, target) {
 
 function runProductionInstallers() {
   const shell = yarnShell();
-  fs.rmSync(STAGING_DIR, { recursive: true, force: true });
-  fs.mkdirSync(STAGING_DIR, { recursive: true });
+  fs.rmSync(STAGING_DIR, {recursive: true, force: true});
+  fs.mkdirSync(STAGING_DIR, {recursive: true});
 
   log('running yarn production:mac');
-  runOrDie('yarn', ['run', 'production:mac'], { cwd: ROOT, env: process.env, shell }, 'production:mac');
+  runOrDie(
+    'yarn',
+    ['run', 'production:mac'],
+    {cwd: ROOT, env: process.env, shell},
+    'production:mac',
+  );
   stashInstallers();
 
   log('running yarn production:win with the same version as the mac installer');
@@ -316,7 +333,7 @@ function runProductionInstallers() {
     ['run', 'production:win'],
     {
       cwd: ROOT,
-      env: { ...process.env, SKIP_VERSION_BUMP: '1' },
+      env: {...process.env, SKIP_VERSION_BUMP: '1'},
       shell,
     },
     'production:win',
@@ -325,7 +342,9 @@ function runProductionInstallers() {
 }
 
 async function main() {
-  log('build with production:mac and production:win, then upload only those .dmg and .exe files');
+  log(
+    'build with production:mac and production:win, then upload only those .dmg and .exe files',
+  );
   runProductionInstallers();
 
   const version = readVersion();
@@ -333,11 +352,42 @@ async function main() {
   const target = headSha();
   const title = tag;
   const notes = [
-    `LIMSPLUS Connect ${tag} (Windows NSIS installer and macOS DMG).`,
+    `## LIMSPLUS Connect ${tag}`,
     '',
-    'macOS: if Gatekeeper says the app is damaged or from an unidentified developer, quit the installer, then run:',
-    `xattr -dr com.apple.quarantine "/Applications/LIMSPLUS Connect ${version}.app"`,
-    'A paid Apple Developer ID and notarization are required for a normal double-click open after download.',
+    'Download the installer for your computer. Each product has its own file.',
+    '',
+    '| Product | macOS | Windows |',
+    '| --- | --- | --- |',
+    `| LIMSPLUS Lite ${version} | \`.dmg\` | \`.exe\` |`,
+    `| LIMSPLUS Integration Platform ${version} | \`.dmg\` | \`.exe\` |`,
+    '',
+    '---',
+    '',
+    '### macOS',
+    '',
+    'Open the `.dmg` and drag the app to **Applications**.',
+    '',
+    'If Gatekeeper says the app is damaged or from an unidentified developer, quit the installer, then run this in Terminal for the app you installed:',
+    '',
+    '```bash',
+    `xattr -dr com.apple.quarantine "/Applications/LIMSPLUS Lite ${version}.app"`,
+    `xattr -dr com.apple.quarantine "/Applications/LIMSPLUS Integration Platform ${version}.app"`,
+    '```',
+    '',
+    'A normal double-click after download needs a paid Apple Developer ID and notarization.',
+    '',
+    '---',
+    '',
+    '### Windows',
+    '',
+    'Run the `.exe` installer.',
+    '',
+    'SmartScreen shows **Windows protected your PC** and **Publisher: Unknown publisher**.',
+    '',
+    '1. Click **More info**',
+    '2. Click **Run anyway**',
+    '',
+    'A direct **Run** button is not shown. The name in the build config does not change this dialog. An EV code signing certificate from DigiCert, Sectigo, or SSL.com is required before Windows shows **Run** with a known publisher. A self-signed certificate still shows **Unknown publisher** on other PCs.',
   ].join('\n');
 
   const files = collectArtifacts(version, STAGING_DIR);
@@ -355,8 +405,12 @@ async function main() {
     log(`artifact ${path.basename(filePath)} (${st.size} bytes)`);
   }
 
-  const hasDmg = files.some((filePath) => filePath.toLowerCase().endsWith('.dmg'));
-  const hasExe = files.some((filePath) => filePath.toLowerCase().endsWith('.exe'));
+  const hasDmg = files.some((filePath) =>
+    filePath.toLowerCase().endsWith('.dmg'),
+  );
+  const hasExe = files.some((filePath) =>
+    filePath.toLowerCase().endsWith('.exe'),
+  );
   if (!hasDmg || !hasExe) {
     die(
       `expected both a .dmg (production:mac) and a .exe (production:win) for ${version}. Found: ${files.map((filePath) => path.basename(filePath)).join(', ') || '(none)'}`,
@@ -366,7 +420,9 @@ async function main() {
   await publish(tag, files, title, notes, target);
 
   const releaseUrl = `https://github.com/${REPO}/releases/tag/${tag}`;
-  log(`uploaded the production:mac .dmg and production:win .exe for ${version}`);
+  log(
+    `uploaded the production:mac .dmg and production:win .exe for ${version}`,
+  );
   log(`next yarn deploy starts by bumping ${version} inside production:mac`);
   log(`done. release: ${releaseUrl}`);
 }

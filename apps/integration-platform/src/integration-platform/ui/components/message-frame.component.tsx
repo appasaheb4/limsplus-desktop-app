@@ -1,6 +1,7 @@
 import { cx, toHexRows } from '../integration-platform.helpers';
 import type { FrameModel } from '../integration-platform.types';
 import type { IntegrationPlatformModel } from '../use-integration-platform';
+import { LiveWait } from './connect-overlay.component';
 import { Icon } from './icon.component';
 import { Pill } from './primitives.component';
 
@@ -12,6 +13,19 @@ export function MessageFrame({
   compact?: boolean;
 }) {
   const frame = model.frame;
+  if (!frame) {
+    return (
+      <section className='ip-panel'>
+        <div className='ip-panel-head'>
+          <h2 className='ip-panel-title'>Raw message frame</h2>
+        </div>
+        <LiveWait
+          title='Listening'
+          detail='The frame appears here when the server sends a message.'
+        />
+      </section>
+    );
+  }
   const rows = toHexRows(frame.bytes);
   return (
     <section className='ip-panel' key={frame.id}>

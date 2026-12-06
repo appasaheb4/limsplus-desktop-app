@@ -7,7 +7,7 @@ export function PlatformFooter({ model }: { model: IntegrationPlatformModel }) {
   const actionsDisabled = !model.formReady || model.sessionLocked;
   const note = model.connected
     ? `Connected to ${settings.instrumentType} (${settings.instrumentId}). Results are reviewed here before they are sent to the LIMSPLUS result table.`
-    : 'Review the settings, then click Connect. LIMS will connect to the instrument and start listening for messages.';
+    : 'Review the settings, then click Connect. LIMS checks that the selected TCP/IP, RS-232, API, or file server is running before it connects.';
   return (
     <footer className='ip-footer'>
       <p>{note}</p>
@@ -41,8 +41,8 @@ export function PlatformFooter({ model }: { model: IntegrationPlatformModel }) {
             onClick={model.connect}
             disabled={model.connecting}
           >
-            <Icon name='connect' size={14} />
-            {model.connecting ? 'Connecting…' : 'Connect'}
+            {model.connecting ? <span className='ip-spin' /> : <Icon name='connect' size={14} />}
+            {model.connecting ? 'Connecting' : 'Connect'}
           </button>
         )}
       </div>

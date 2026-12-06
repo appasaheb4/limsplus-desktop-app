@@ -1,5 +1,6 @@
 import { segmentCount } from '../integration-platform.helpers';
 import type { IntegrationPlatformModel } from '../use-integration-platform';
+import { LiveWait } from './connect-overlay.component';
 import { Icon } from './icon.component';
 import { Pill } from './primitives.component';
 
@@ -11,7 +12,21 @@ export function ParsedMessage({
   detailed?: boolean;
 }) {
   const frame = model.frame;
+  if (!frame) {
+    return (
+      <section className='ip-panel'>
+        <div className='ip-panel-head'>
+          <h2 className='ip-panel-title'>Parsed ASTM E1394 message</h2>
+        </div>
+        <LiveWait
+          title='Listening'
+          detail='Parsed fields and results appear here when a message arrives.'
+        />
+      </section>
+    );
+  }
   const outside = frame.results.some((row) => row.flag !== 'Normal');
+  const comments = frame.records.filter((record) => record.label === 'C').length;
   if (!detailed) {
     return (
       <section className='ip-panel' key={frame.id}>
@@ -38,7 +53,7 @@ export function ParsedMessage({
         <div className='ip-mini-stats' style={{ marginTop: 12 }}>
           <Mini label='Total segments' value={String(frame.records.length)} />
           <Mini label='Results (R)' value={String(segmentCount(frame, 'r'))} />
-          <Mini label='Comments (C)' value='0' />
+          <Mini label='Comments (C)' value={String(comments)} />
           <Mini label='Terminator (L)' value={String(segmentCount(frame, 'l'))} />
         </div>
       </section>
@@ -60,7 +75,7 @@ export function ParsedMessage({
         <div className='ip-mini-stats'>
           <Mini label='Total segments' value={String(frame.records.length)} />
           <Mini label='Results (R)' value={String(frame.results.length)} />
-          <Mini label='Comments (C)' value='0' />
+          <Mini label='Comments (C)' value={String(comments)} />
           <Mini label='Terminator (L)' value={String(segmentCount(frame, 'l'))} />
           <Mini label='Status' value={outside ? 'Review flags' : 'Ready to send'} ready={!outside} />
         </div>

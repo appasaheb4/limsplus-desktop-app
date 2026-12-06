@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { observer } from 'mobx-react';
-import { useStores } from '../../stores';
 import { IpcRendererEvent } from 'electron';
 import './style.css';
 import AccountModal from './components/modal-account.component';
@@ -15,8 +14,8 @@ import {
   getReactAppLocalLoginCompany,
   refreshLocalLoginCompanyFromStore,
   setLocalLoginCompanyCode,
-} from '../../runtime/local-login-company';
-import { service } from '../../core-services/rest-api';
+} from '../../../core-utils';
+import { service } from '../../../core-service/rest-api';
 
 const { ipcRenderer } = window.require('electron');
 
@@ -107,7 +106,6 @@ type WorkspacesProps = {
 };
 
 const Workspaces = observer(({ activationProfile: activationProfileProp = null }: WorkspacesProps) => {
-  const { integrationPlatformStore } = useStores();
   const [isOpen, setIsOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [activeSection, setActiveSection] =
@@ -190,14 +188,6 @@ const Workspaces = observer(({ activationProfile: activationProfileProp = null }
 
     const onSendUser = (_event: IpcRendererEvent, user: User) => {
       setSignedInUserId(user.userId);
-      void integrationPlatformStore.integrationPlatformService
-        .fetchEnvironment({ code: user.companyCode })
-        .catch((err: unknown) => {
-          console.warn(
-            '[Workspaces] fetchEnvironment failed (offline or REST unavailable)',
-            err,
-          );
-        });
     };
 
     ipcRenderer.invoke('read-user');
@@ -206,7 +196,7 @@ const Workspaces = observer(({ activationProfile: activationProfileProp = null }
       ipcRenderer.removeListener('activation-profile-updated', onProfileUpdated);
       ipcRenderer.removeListener('send-user', onSendUser);
     };
-  }, [integrationPlatformStore, activationProfileProp]);
+  }, [activationProfileProp]);
 
   useEffect(() => {
     let cancelled = false;

@@ -1,4 +1,4 @@
-import { service } from '../../core-services/rest-api';
+import { service } from '../../../core-service/rest-api';
 import { useCallback, useEffect, useState } from 'react';
 import type { DesktopActivationSystemConfig } from './desktop-activation-system-info.types';
 import {
@@ -7,7 +7,7 @@ import {
 } from './desktop-activation-profile.types';
 import {
   setLocalLoginCompanyCode,
-} from '../../runtime/local-login-company';
+} from '../../../core-utils';
 
 const { ipcRenderer } = window.require('electron');
 
@@ -72,6 +72,7 @@ export default function ActivationKeyGate({ onActivated }: Props) {
           success?: boolean | number;
           message?: string;
           accessToken?: string;
+          refreshToken?: string;
           company?: Record<string, unknown>;
         };
 
@@ -116,6 +117,9 @@ export default function ActivationKeyGate({ onActivated }: Props) {
         }
         if (result.accessToken) {
           await ipcRenderer.invoke('accessToken', result.accessToken);
+        }
+        if (result.refreshToken) {
+          await ipcRenderer.invoke('refreshToken', result.refreshToken);
         }
         return {
           ok: true,

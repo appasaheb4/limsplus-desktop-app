@@ -53,7 +53,7 @@ export const conversation = async (
     //console.log({ message, interfaceManager, mapping });
     const output = decode(message, interfaceManager, mapping);
     //console.log({ output });
-    if (!output) return console.log('Please enter correct message');
+    if (!output) return;
     return output;
   } catch (error) {
     return;

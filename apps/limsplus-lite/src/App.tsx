@@ -7,9 +7,11 @@ import {
 import Workspaces from './modules/workspaces/workspaces.screen';
 import IntegrationPlatform from '../../integration-platform/src/integration-platform/integrationPlatform.screen';
 import IntegrationDashboard from '../../integration-platform/src/integration-dashboard.screen';
+import IntegrationPlatformAccess from '../../integration-platform/src/integration-platform-access';
 import ActivationKeyGate from './modules/license-activation/activation-key-gate.component';
+import { service } from '../core-service/rest-api';
 
-import { stores } from './stores';
+import { stores } from '../core-store';
 import { useCallback, useEffect, useState } from 'react';
 import type { DesktopActivationProfile } from './modules/license-activation/desktop-activation-profile.types';
 import {
@@ -20,7 +22,7 @@ import {
 import {
   refreshLocalLoginCompanyFromStore,
   setLocalLoginCompanyCode,
-} from './runtime/local-login-company';
+} from '../core-utils';
 
 const { ipcRenderer } = window.require('electron');
 const isIntegrationProduct =
@@ -48,6 +50,10 @@ function App() {
   >('checking');
   const [activationProfile, setActivationProfile] =
     useState<DesktopActivationProfile | null>(null);
+  const [desktopSession, setDesktopSession] = useState<
+    'checking' | 'active' | 'revoked' | 'unreachable'
+  >('checking');
+  const [sessionCheck, setSessionCheck] = useState(0);
 
   const loadActivationProfile = useCallback(async () => {
     try {
@@ -119,6 +125,66 @@ function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (isIntegrationProduct || licenseReady !== 'activated') return;
+    let cancelled = false;
+    void (async () => {
+      const accessToken = String(
+        (await ipcRenderer.invoke('read-access-token')) || '',
+      ).trim();
+      const refreshToken = String(
+        (await ipcRenderer.invoke('read-refresh-token')) || '',
+      ).trim();
+      const saved = Boolean(accessToken || refreshToken);
+      if (cancelled) return;
+      if (saved) setDesktopSession('active');
+      else setDesktopSession('checking');
+      if (!navigator.onLine) {
+        if (!saved) setDesktopSession('unreachable');
+        return;
+      }
+      try {
+        const systemConfig = await ipcRenderer.invoke(
+          'get-desktop-activation-system-info',
+        );
+        const result = (await service
+          .post('/company/desktopSessionStatus', {
+            filter: {
+              accessToken,
+              refreshToken,
+              app: 'limsplus-lite',
+              systemConfig,
+            },
+          })
+          .then((response) => response.data)) as {
+          active?: boolean;
+          accessToken?: string;
+          refreshToken?: string;
+        };
+        if (cancelled) return;
+        if (result?.accessToken) {
+          await ipcRenderer.invoke('accessToken', result.accessToken);
+        }
+        if (result?.refreshToken) {
+          await ipcRenderer.invoke('refreshToken', result.refreshToken);
+        }
+        setDesktopSession(result?.active ? 'active' : 'revoked');
+      } catch {
+        if (!cancelled && !saved) setDesktopSession('unreachable');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [licenseReady, sessionCheck]);
+
+  useEffect(() => {
+    if (isIntegrationProduct) return;
+    const onOnline = () => setSessionCheck((value) => value + 1);
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, []);
+
   if (!isIntegrationProduct && licenseReady === 'checking') {
     return (
       <div className='flex min-h-screen w-full items-center justify-center bg-[#1a1a1a] text-sm text-gray-400'>
@@ -129,20 +195,22 @@ function App() {
 
   if (isIntegrationProduct) {
     return (
-      <div className='flex'>
-        <Router>
-          <Routes>
-            <Route path='/' element={<Navigate to='/dashboard' replace />} />
-            <Route path='/login' element={<Navigate to='/dashboard' replace />} />
-            <Route path='/dashboard' element={<IntegrationDashboard />} />
-            <Route
-              path='/integration-platform'
-              element={<IntegrationPlatform />}
-            />
-            <Route path='*' element={<Navigate to='/dashboard' replace />} />
-          </Routes>
-        </Router>
-      </div>
+      <IntegrationPlatformAccess>
+        <div className='flex'>
+          <Router>
+            <Routes>
+              <Route path='/' element={<Navigate to='/dashboard' replace />} />
+              <Route path='/login' element={<Navigate to='/dashboard' replace />} />
+              <Route path='/dashboard' element={<IntegrationDashboard />} />
+              <Route
+                path='/integration-platform'
+                element={<IntegrationPlatform />}
+              />
+              <Route path='*' element={<Navigate to='/dashboard' replace />} />
+            </Routes>
+          </Router>
+        </div>
+      </IntegrationPlatformAccess>
     );
   }
 
@@ -156,7 +224,50 @@ function App() {
           }}
         />
       )}
-      {licenseReady === 'activated' && (
+      {licenseReady === 'activated' && desktopSession === 'checking' && (
+        <div className='flex min-h-screen w-full items-center justify-center bg-[#1a1a1a] text-sm text-gray-400'>
+          Checking access…
+        </div>
+      )}
+      {licenseReady === 'activated' && desktopSession === 'unreachable' && (
+        <div className='flex min-h-screen w-full items-center justify-center bg-[#1a1a1a] px-6 text-sm text-gray-300'>
+          <div className='w-full max-w-md rounded-xl border border-white/10 bg-[#2a2a2a] p-6'>
+            <p>
+              Connect to the internet the first time so this workstation can
+              save an access token. After that, Lite keeps working offline.
+            </p>
+            <button
+              type='button'
+              className='mt-4 rounded-lg bg-white px-4 py-2 text-sm font-medium text-black'
+              onClick={() => setSessionCheck((value) => value + 1)}
+            >
+              Try again
+            </button>
+          </div>
+        </div>
+      )}
+      {licenseReady === 'activated' && desktopSession === 'revoked' && (
+        <div className='flex min-h-screen w-full items-center justify-center bg-[#1a1a1a] px-6 text-sm text-gray-300'>
+          <div className='w-full max-w-md rounded-xl border border-white/10 bg-[#2a2a2a] p-6'>
+            <h1 className='text-lg font-semibold text-white'>Access removed</h1>
+            <p className='mt-3 text-gray-400'>
+              This workstation’s token was removed, so LIMSPlus Lite cannot
+              continue.
+            </p>
+            <button
+              type='button'
+              className='mt-4 rounded-lg bg-white px-4 py-2 text-sm font-medium text-black'
+              onClick={() => {
+                void ipcRenderer.invoke('clear-license-activation');
+                setLicenseReady('required');
+              }}
+            >
+              Enter activation key
+            </button>
+          </div>
+        </div>
+      )}
+      {licenseReady === 'activated' && desktopSession === 'active' && (
         <Router>
           <Routes>
             <Route path='/' element={<Navigate to='/dashboard' replace />} />

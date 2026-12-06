@@ -1,6 +1,6 @@
 import { makeObservable, action, observable, computed } from 'mobx';
-import { IntegrationPlatform } from '../models';
-import { IntegrationPlatformService } from '../services';
+import { IntegrationPlatform } from '../src/integration-platform/models';
+import { IntegrationPlatformService } from '../src/integration-platform/service';
 
 export class IntegrationPlatformStore {
   integrationPlatform!: IntegrationPlatform;

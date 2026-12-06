@@ -1,4 +1,4 @@
-import { service } from '../../../../limsplus-lite/src/core-services/rest-api';
+import { service } from '../../../core-service';
 
 export interface CommonInstrumentDetails {
   environmentList: string[];

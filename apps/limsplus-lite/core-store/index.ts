@@ -1,12 +1,9 @@
 import React from 'react';
-import { IntegrationPlatformStore } from '../../../integration-platform/src/integration-platform/store/integrationPlatform.store';
 export class Stores {
   private isLoading: boolean;
-  integrationPlatformStore: IntegrationPlatformStore;
   localStoragePath: string = '';
   constructor() {
     this.isLoading = false;
-    this.integrationPlatformStore = new IntegrationPlatformStore();
   }
 
   loading() {

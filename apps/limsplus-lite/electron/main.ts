@@ -573,6 +573,10 @@ const store = new Store({
   configName: 'user-preferences',
   defaults: {
     accessToken: '',
+    refreshToken: '',
+    /** Lifetime token for Integration Platform. Kept apart from Lite `accessToken`. */
+    integrationPlatformAccessToken: '',
+    integrationPlatformRefreshToken: '',
     user: {},
     companyList: [],
     /** One-time BSON restore into embedded Mongo for offline LimsPlus Lite. */
@@ -653,7 +657,7 @@ function startIntegrationPlatformPythonServer(): void {
 }
 
 function openInspect(contents: Electron.WebContents | undefined): void {
-  if (!contents || contents.isDestroyed()) return;
+  if (!isDev || !contents || contents.isDestroyed()) return;
   if (!contents.isDevToolsOpened()) {
     contents.openDevTools({ mode: 'detach' });
   }
@@ -687,6 +691,11 @@ function openIntegrationPlatformWindow(route: string): void {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: true,
       contextIsolation: false,
+      /**
+       * Packaged UI is a file:// page. Cloud GraphQL/REST calls fail CORS
+       * unless this matches the Lite window, which also turns webSecurity off.
+       */
+      webSecurity: false,
     },
   });
   childWindows.setMenu(null);
@@ -695,7 +704,7 @@ function openIntegrationPlatformWindow(route: string): void {
   const user = store.get('user');
   if (user?.userId) {
     childWindows.webContents.on('did-finish-load', () => {
-      childWindows.webContents.send('user', user);
+      childWindows.webContents.send('send-user', user);
     });
   }
 
@@ -747,6 +756,7 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: true,
       contextIsolation: false,
+      webSecurity: false,
     },
   });
   mainWindow.setMenu(null);
@@ -755,7 +765,7 @@ function createWindow() {
   const user = store.get('user');
   if (user?.userId) {
     mainWindow.webContents.on('did-finish-load', () => {
-      mainWindow.webContents.send('user', user);
+      mainWindow.webContents.send('send-user', user);
     });
   }
 
@@ -1517,6 +1527,30 @@ ipcMain.handle('read-access-token', () => {
   return store.get('accessToken') || '';
 });
 
+ipcMain.handle('refreshToken', async (_sender, payload) => {
+  store.set('refreshToken', payload || '');
+});
+
+ipcMain.handle('read-refresh-token', () => {
+  return store.get('refreshToken') || '';
+});
+
+ipcMain.handle('integration-platform-access-token', async (_sender, payload) => {
+  store.set('integrationPlatformAccessToken', payload || '');
+});
+
+ipcMain.handle('read-integration-platform-access-token', () => {
+  return store.get('integrationPlatformAccessToken') || '';
+});
+
+ipcMain.handle('integration-platform-refresh-token', async (_sender, payload) => {
+  store.set('integrationPlatformRefreshToken', payload || '');
+});
+
+ipcMain.handle('read-integration-platform-refresh-token', () => {
+  return store.get('integrationPlatformRefreshToken') || '';
+});
+
 ipcMain.handle('user', async (sender, payload) => {
   store.set('user', payload);
 });
@@ -1775,6 +1809,7 @@ ipcMain.handle('clear-license-activation', (event) => {
   store.set('activationProfile', null);
   store.set('localLoginCompany', '');
   store.set('accessToken', '');
+  store.set('refreshToken', '');
   broadcastActivationProfileUpdated(event.sender, null);
   broadcastLicenseActivationCleared(event.sender);
   return { ok: true };

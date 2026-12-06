@@ -1,10 +1,16 @@
-import './runtime/lims-lite-bootstrap';
-import './runtime/local-login-company';
+import '../core-utils';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
+
+if (process.env.NODE_ENV !== 'development') {
+  const silent = () => undefined;
+  console.log = silent;
+  console.debug = silent;
+  console.info = silent;
+}
 
 const root = ReactDOM.createRoot(document.getElementById('root')!);
 root.render(

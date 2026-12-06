@@ -861,7 +861,16 @@ body:has(.ip-app) #root > div {
   height: 2px;
   width: 40%;
   background: white;
-  animation: ip-load 0.9s ease-in-out infinite;
+  animation: ip-load-btn 0.9s ease-in-out infinite;
+}
+
+.ip-spin {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  animation: ip-spin 0.7s linear infinite;
 }
 
 .ip-footer {
@@ -1548,6 +1557,206 @@ body:has(.ip-app) #root > div {
   transform: translateX(16px);
 }
 
+.ip-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(5, 10, 20, 0.62);
+}
+
+.ip-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(420px, 100%);
+  padding: 22px 22px 18px;
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, rgba(240, 82, 82, 0.1), transparent 42%),
+    var(--card);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  animation: ip-enter 0.22s ease;
+}
+
+.ip-dialog-icon {
+  width: 42px;
+  height: 42px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: #fecaca;
+  background: var(--red-soft);
+  border: 1px solid rgba(240, 82, 82, 0.35);
+}
+
+.ip-connect-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(5, 10, 20, 0.58);
+  backdrop-filter: blur(8px);
+}
+
+.ip-connect-card {
+  width: min(420px, 100%);
+  padding: 28px 26px 22px;
+  border-radius: 20px;
+  text-align: center;
+  background:
+    radial-gradient(420px 160px at 50% -10%, rgba(37, 99, 235, 0.28), transparent 60%),
+    var(--card);
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.48);
+  animation: ip-enter 0.22s ease;
+}
+
+.ip-connect-card h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.ip-connect-kicker {
+  margin: 16px 0 4px;
+  color: #93c5fd;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.ip-connect-target {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  word-break: break-all;
+}
+
+.ip-connect-steps {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin: 18px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.ip-connect-steps li {
+  color: var(--muted);
+  font-size: 12px;
+  animation: ip-step 2.4s ease-in-out infinite;
+}
+
+.ip-connect-steps li:nth-child(2) {
+  animation-delay: 0.8s;
+}
+
+.ip-connect-steps li:nth-child(3) {
+  animation-delay: 1.6s;
+}
+
+.ip-connect-bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(148, 163, 184, 0.16);
+}
+
+.ip-connect-bar span {
+  display: block;
+  height: 100%;
+  width: 40%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, #60a5fa, #2563eb);
+  animation: ip-load 1.1s ease-in-out infinite;
+}
+
+.ip-signal {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  margin: 0 auto;
+}
+
+.ip-signal i,
+.ip-signal b {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+.ip-signal i {
+  border: 1px solid rgba(96, 165, 250, 0.55);
+  animation: ip-radar 1.8s ease-out infinite;
+}
+
+.ip-signal i:nth-child(2) {
+  animation-delay: 0.6s;
+}
+
+.ip-signal i:nth-child(3) {
+  animation-delay: 1.2s;
+}
+
+.ip-signal b {
+  inset: 28px;
+  background: linear-gradient(180deg, #60a5fa, #2563eb);
+  box-shadow: 0 0 0 8px rgba(37, 99, 235, 0.16);
+}
+
+.ip-signal.is-small {
+  width: 54px;
+  height: 54px;
+  margin-bottom: 10px;
+}
+
+.ip-signal.is-small b {
+  inset: 18px;
+  box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.16);
+}
+
+.ip-wait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 28px 12px 20px;
+  text-align: center;
+}
+
+.ip-wait strong {
+  font-size: 14px;
+}
+
+.ip-wait p {
+  max-width: 320px;
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.ip-dialog h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.ip-dialog p {
+  margin: 0 0 18px;
+  color: var(--text);
+}
+
+.ip-dialog .ip-btn {
+  align-self: flex-end;
+}
+
 .ip-toast {
   position: fixed;
   left: 50%;
@@ -1621,12 +1830,50 @@ body:has(.ip-app) #root > div {
   }
 }
 
-@keyframes ip-load {
+@keyframes ip-load-btn {
   from {
     left: -40%;
   }
   to {
     left: 100%;
+  }
+}
+
+@keyframes ip-load {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(320%);
+  }
+}
+
+@keyframes ip-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ip-radar {
+  from {
+    transform: scale(0.42);
+    opacity: 0.85;
+  }
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes ip-step {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  18%,
+  42% {
+    opacity: 1;
+    color: var(--text);
   }
 }
 

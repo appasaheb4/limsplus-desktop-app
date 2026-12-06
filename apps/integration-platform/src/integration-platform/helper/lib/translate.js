@@ -22,7 +22,7 @@ function translateSegment(segment) {
     }
     return data;
   } catch (ex) {
-    console.log(ex); //for debug
+    console.log(ex);
   }
 }
 

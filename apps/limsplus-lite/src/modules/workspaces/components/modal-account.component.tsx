@@ -4,7 +4,7 @@ import {
   activationProfileLabel,
   hasActivationProfileContent,
 } from '../../license-activation/desktop-activation-profile.types';
-import { service } from '../../../core-services/rest-api';
+import { service } from '../../../../core-service/rest-api';
 
 const { ipcRenderer } = window.require('electron');
 

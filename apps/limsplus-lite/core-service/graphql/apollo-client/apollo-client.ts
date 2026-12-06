@@ -5,10 +5,10 @@ import {
   from,
 } from '@apollo/client';
 import { onError } from '@apollo/client/link/error';
-import { stores } from '../../../stores';
+import { stores } from '../../../core-store';
 import { setContext } from '@apollo/client/link/context';
 import { createUploadLink } from 'apollo-upload-client';
-import { getLimsLiteApiBase } from '../../../runtime/lims-lite-bootstrap';
+import { getLimsLiteApiBase } from '../../../core-utils';
 const { ipcRenderer } = window.require('electron');
 
 let apiCount = 0;
@@ -58,9 +58,7 @@ const getGraphqlHttpUri = (env: string): string | undefined => {
 
 const authLink = setContext(async (_, { headers }) => {
   const accessToken = await ipcRenderer.invoke('read-access-token');
-  if (!accessToken) {
-    throw new Error('No access token stored — sign in again.');
-  }
+  if (!accessToken) return { headers };
   return {
     headers: {
       ...headers,
@@ -80,7 +78,7 @@ if (
   !liteApiBase
 ) {
   console.warn(
-    '[Apollo] Missing GraphQL URL — set REACT_APP_API_HOST_LOCAL (e.g. http://localhost:8080/graphql) or REACT_APP_GRAPHQL_HOST_LOCAL in client/.env',
+    '[Apollo] Missing GraphQL URL — set REACT_APP_GRAPHQL_HOST_LOCAL or REACT_APP_GRAPHQL_HOST_PORD in the repo-root .env',
   );
 }
 

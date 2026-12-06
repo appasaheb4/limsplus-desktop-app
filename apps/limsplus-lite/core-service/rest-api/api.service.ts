@@ -1,8 +1,8 @@
 import Axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios';
 import _ from 'lodash';
 import { ServiceResponse } from './response-handle.service';
-import { stores } from '../../stores';
-import { getLimsLiteApiBase } from '../../runtime/lims-lite-bootstrap';
+import { stores } from '../../core-store';
+import { getLimsLiteApiBase } from '../../core-utils';
 
 function normalizeBaseUrl(value: string | undefined): string {
   return String(value || '')

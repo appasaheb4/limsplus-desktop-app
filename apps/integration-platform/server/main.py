@@ -19,6 +19,7 @@ from aiohttp import web
 ws_connections: Set[web.WebSocketResponse] = set()
 tcp_servers: Dict[str, asyncio.AbstractServer] = {}
 tcp_lock = asyncio.Lock()
+serial_sessions: Set[str] = set()
 
 
 async def broadcast_to_ws_clients(message: str):
@@ -202,7 +203,10 @@ async def serial_port_connection(port_name: str, baud_rate: int):
         except Exception as e:
             logger.error("Serial port error: %s", e)
 
-    await loop.run_in_executor(None, _run_serial)
+    try:
+        await loop.run_in_executor(None, _run_serial)
+    finally:
+        serial_sessions.discard(port_name)
 
 
 # ---------- HTTP Control Server (port 9000) ----------
@@ -231,10 +235,24 @@ async def handle_start_serial(request: web.Request) -> web.Response:
     except ValueError:
         return web.Response(text="Invalid baud rate", status=400)
 
+    serial_sessions.add(port_name)
     asyncio.create_task(serial_port_connection(port_name, baud_rate))
     msg = f"Serial port connection started on {port_name} at {baud_rate} baud rate"
     await broadcast_to_ws_clients(msg)
     return web.Response(text=msg)
+
+
+async def handle_status(request: web.Request) -> web.Response:
+    kind = request.query.get("kind", "")
+    if kind == "tcp":
+        addr = f"{request.query.get('ip', '')}:{request.query.get('tcpPort', '')}"
+        return web.json_response({"running": addr in tcp_servers, "target": addr})
+    if kind == "serial":
+        port_name = request.query.get("port", "")
+        return web.json_response(
+            {"running": port_name in serial_sessions, "target": port_name}
+        )
+    return web.json_response({"running": True, "target": "gateway"})
 
 
 async def handle_stop(request: web.Request) -> web.Response:
@@ -265,6 +283,7 @@ async def main():
     control_app = web.Application()
     control_app.router.add_get("/start-tcp", handle_start_tcp)
     control_app.router.add_get("/start-serial", handle_start_serial)
+    control_app.router.add_get("/status", handle_status)
     control_app.router.add_get("/stop", handle_stop)
     control_runner = web.AppRunner(control_app)
     await control_runner.setup()

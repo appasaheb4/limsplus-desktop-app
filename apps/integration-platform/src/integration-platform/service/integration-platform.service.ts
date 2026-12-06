@@ -1,9 +1,5 @@
-import { service } from '../../../../limsplus-lite/src/core-services/rest-api';
-import {
-  client,
-  ServiceResponse,
-} from '../../../../limsplus-lite/src/core-services/graphql/apollo-client';
-import { stores } from '../../../../limsplus-lite/src/stores';
+import { client, service, ServiceResponse } from '../../../core-service';
+import { stores } from '../../../core-store';
 import { FIND_BY_FIELDS, INTERFACE_MANAGERS } from './mutation';
 
 export class IntegrationPlatformService {

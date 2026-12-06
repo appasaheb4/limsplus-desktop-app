@@ -20,5 +20,16 @@
       "@/*": ["src/*"]
     }
   },
-  "include": ["src", "electron", "../integration-platform/src"]
+  "include": [
+    "src",
+    "electron",
+    "core-service",
+    "core-store",
+    "core-utils",
+    "core-components",
+    "../integration-platform/src",
+    "../integration-platform/core-service",
+    "../integration-platform/core-store",
+    "../integration-platform/core-utils"
+  ]
 }

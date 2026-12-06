@@ -1,6 +1,6 @@
 {
   "name": "limsplus-desktop-app",
-  "version": "1.0.55",
+  "version": "1.0.62",
   "main": "apps/limsplus-lite/build/electron/main.js",
   "scripts": {
     "bump-version-patch": "node scripts/bump-root-version-patch.js",
@@ -25,7 +25,8 @@
     "production:mac": "node scripts/build-products.js mac --production",
     "start:win": "yarn run build-react && yarn run build:win:lite && yarn --cwd apps/limsplus-lite start",
     "start:mac": "yarn run build-react && yarn run build:mac:lite && yarn --cwd apps/limsplus-lite start",
-    "deploy": "node scripts/deploy.js"
+    "deploy": "node scripts/deploy.js",
+    "revoke-token": "node scripts/revoke-token.js"
   },
   "keywords": [],
   "author": "",
