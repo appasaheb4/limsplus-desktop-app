@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { IntegrationPlatformService } from '../service';
-import { checkLinkServer } from './check-link-server';
+import { SERVER_WAIT_MS, probeLinkServer } from './check-link-server';
 import { stamp, type LivePiece } from './format-live-message';
 import { openLiveLink } from './live-link';
 import { getReactAppLocalLoginCompany } from '../../../../limsplus-lite/core-utils';
@@ -181,6 +181,20 @@ function foldStats(current: SessionStats, rows: LogRecord[]): SessionStats {
   return next;
 }
 
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
+
+function paintLoader(): Promise<void> {
+  return new Promise((resolve) => {
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => resolve());
+    });
+  });
+}
+
 function connectionPiece(settings: PlatformSettings): LivePiece {
   const where =
     settings.linkType === 'rs232'
@@ -218,6 +232,8 @@ export function useIntegrationPlatform() {
   const [activeSlotId, setActiveSlotId] = useState(START_SLOTS[0].id);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [connecting, setConnecting] = useState(false);
+  const [connectSecondsLeft, setConnectSecondsLeft] = useState(SERVER_WAIT_MS / 1000);
+  const [connectPhase, setConnectPhase] = useState<'waiting' | 'opening'>('waiting');
   const [view, setView] = useState<WorkspaceView>('all');
   const [sendMode, setSendMode] = useState<RunMode>('auto');
   const [logs, setLogs] = useState<LogRecord[]>([]);
@@ -617,42 +633,96 @@ export function useIntegrationPlatform() {
     const currentSettings = settings;
     updateActive((slot) => nameWithInstrument(slot, slot.settings));
     setConnecting(true);
+    setConnectPhase('waiting');
+    setConnectSecondsLeft(SERVER_WAIT_MS / 1000);
     setConnectError('');
     stopLive.current?.();
     stopLive.current = null;
     void (async () => {
-      const problem = await checkLinkServer(currentSettings);
-      if (problem) {
-        setConnecting(false);
-        setConnectError(problem);
-        return;
-      }
-      resetSession();
-      applyPieces([connectionPiece(currentSettings)]);
-      const link = openLiveLink(currentSettings, (piece) => applyPieces([piece]), (message) => {
-        setConnectError(message);
-      });
-      stopLive.current = link.stop;
-      try {
-        await link.ready;
-      } catch (error) {
-        link.stop();
-        stopLive.current = null;
-        resetSession();
-        setConnecting(false);
-        setConnectError(
-          error instanceof Error ? error.message : 'The server is not running.',
+      const started = Date.now();
+      const deadline = started + SERVER_WAIT_MS;
+      const tick = window.setInterval(() => {
+        const left = Math.max(
+          0,
+          Math.ceil((deadline - Date.now()) / 1000),
         );
-        return;
+        setConnectSecondsLeft(left);
+      }, 200);
+      let failure = 'The server is not running.';
+      const finishWithError = async () => {
+        const remain = deadline - Date.now();
+        if (remain > 0) await wait(remain);
+        window.clearInterval(tick);
+        stopLive.current?.();
+        stopLive.current = null;
+        setConnecting(false);
+        setConnectError(failure);
+      };
+      try {
+        await paintLoader();
+        while (Date.now() < deadline) {
+          let blocked: { message: string; retry: boolean } | null = null;
+          try {
+            blocked = await probeLinkServer(currentSettings);
+          } catch (error) {
+            blocked = {
+              message: error instanceof Error ? error.message : failure,
+              retry: true,
+            };
+          }
+          if (blocked && !blocked.retry) {
+            failure = blocked.message;
+            window.clearInterval(tick);
+            setConnecting(false);
+            setConnectError(failure);
+            return;
+          }
+          if (blocked) {
+            failure = blocked.message;
+          } else {
+            setConnectPhase('opening');
+            resetSession();
+            applyPieces([connectionPiece(currentSettings)]);
+            let liveReady = false;
+            const link = openLiveLink(
+              currentSettings,
+              (piece) => applyPieces([piece]),
+              (message) => {
+                if (liveReady) setConnectError(message);
+              },
+            );
+            stopLive.current = link.stop;
+            try {
+              await link.ready;
+              liveReady = true;
+              window.clearInterval(tick);
+              setConnectError('');
+              setConnecting(false);
+              setSlots((current) =>
+                current.map((slot) =>
+                  slot.id === slotId ? { ...slot, connected: true } : slot,
+                ),
+              );
+              setView('all');
+              notify(`Connected to ${instrumentType || 'instrument'}`);
+              return;
+            } catch (error) {
+              link.stop();
+              stopLive.current = null;
+              resetSession();
+              setConnectPhase('waiting');
+              failure = error instanceof Error ? error.message : failure;
+            }
+          }
+          const remain = deadline - Date.now();
+          if (remain <= 0) break;
+          await wait(Math.min(500, remain));
+        }
+        await finishWithError();
+      } catch (error) {
+        failure = error instanceof Error ? error.message : failure;
+        await finishWithError();
       }
-      setConnecting(false);
-      setSlots((current) =>
-        current.map((slot) =>
-          slot.id === slotId ? { ...slot, connected: true } : slot,
-        ),
-      );
-      setView('all');
-      notify(`Connected to ${instrumentType || 'instrument'}`);
     })();
   };
 
@@ -851,6 +921,8 @@ export function useIntegrationPlatform() {
     setInstrumentType,
     connected,
     connecting,
+    connectSecondsLeft,
+    connectPhase,
     connectError,
     dismissConnectError,
     connect,

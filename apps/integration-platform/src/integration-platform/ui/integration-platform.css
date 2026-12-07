@@ -1625,6 +1625,57 @@ body:has(.ip-app) #root > div {
   font-weight: 650;
 }
 
+.ip-count {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  margin: 0 auto 4px;
+}
+
+.ip-count svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.ip-count-track,
+.ip-count-value {
+  fill: none;
+  stroke-width: 6;
+}
+
+.ip-count-track {
+  stroke: rgba(148, 163, 184, 0.2);
+}
+
+.ip-count-value {
+  stroke: #60a5fa;
+  stroke-linecap: round;
+  stroke-dasharray: 326.726;
+  transition: stroke-dashoffset 0.25s linear;
+  filter: drop-shadow(0 0 6px rgba(96, 165, 250, 0.55));
+}
+
+.ip-count strong {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 40px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  animation: ip-tick 0.35s ease;
+}
+
+.ip-connect-note {
+  max-width: 320px;
+  margin: 10px auto 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .ip-connect-kicker {
   margin: 16px 0 4px;
   color: #93c5fd;
@@ -1862,6 +1913,17 @@ body:has(.ip-app) #root > div {
   to {
     transform: scale(1);
     opacity: 0;
+  }
+}
+
+@keyframes ip-tick {
+  from {
+    transform: scale(0.82);
+    opacity: 0.35;
+  }
+  to {
+    transform: none;
+    opacity: 1;
   }
 }
 

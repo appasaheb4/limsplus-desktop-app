@@ -39,8 +39,14 @@ export function IntegrationPlatformView() {
           {model.toast}
         </div>
       ) : null}
-      {model.connecting ? <ConnectOverlay settings={model.settings} /> : null}
-      {model.connectError ? (
+      {model.connecting ? (
+        <ConnectOverlay
+          settings={model.settings}
+          secondsLeft={model.connectSecondsLeft}
+          phase={model.connectPhase}
+        />
+      ) : null}
+      {!model.connecting && model.connectError ? (
         <div className='ip-dialog-backdrop'>
           <div
             className='ip-dialog ip-dialog-alert'
