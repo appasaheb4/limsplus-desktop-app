@@ -78,6 +78,7 @@ function App() {
   }, []);
 
   useEffect(() => {
+    if (isIntegrationProduct) return;
     let cancelled = false;
     void ipcRenderer
       .invoke('get-license-activation-status')

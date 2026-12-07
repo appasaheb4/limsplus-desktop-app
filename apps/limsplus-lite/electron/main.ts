@@ -7,7 +7,6 @@ import {
   WebContents,
   session,
   dialog,
-  screen,
   Notification,
 } from 'electron';
 import * as http from 'http';
@@ -57,9 +56,6 @@ import installExtension, {
 const Store = require('./store.js');
 const MessageStore = require('./messageStore.js');
 const InstrumentLogsStore = require('./instrumentLogsStore');
-const WebSocket = require('ws');
-const { spawn } = require('child_process');
-let serverProcess: any = null;
 
 // for file upload
 const fs = require('fs');
@@ -539,8 +535,6 @@ function startLimsPortalStaticServer(
   });
 }
 
-let ws: WebSocket | null = null; // Define ws in a global scope
-
 /** Guards async Mongo shutdown loop on duplicate before-quit. */
 let isLiteMongoQuitHandling = false;
 
@@ -598,147 +592,12 @@ const instrumentLogStore = new InstrumentLogsStore({
   configName: 'instrument-logs',
 });
 
-/** Same monitor as the Connect dashboard — user can drag to another display later. */
-function getDisplayForMainWindow(): Electron.Display {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    const bounds = mainWindow.getBounds();
-    return screen.getDisplayNearestPoint({
-      x: bounds.x + Math.floor(bounds.width / 2),
-      y: bounds.y + Math.floor(bounds.height / 2),
-    });
-  }
-  return screen.getPrimaryDisplay();
-}
-
-function getIntegrationPlatformWindowBounds(): Electron.Rectangle {
-  const area = getDisplayForMainWindow().workArea;
-  const width = Math.min(1024, Math.max(960, area.width - 48));
-  const height = Math.min(768, Math.max(640, area.height - 48));
-  return {
-    x: area.x + Math.floor((area.width - width) / 2),
-    y: area.y + Math.floor((area.height - height) / 2),
-    width,
-    height,
-  };
-}
-
-function startIntegrationPlatformPythonServer(): void {
-  if (serverProcess) return;
-
-  if (isDev) {
-    const pythonCmd = process.platform === 'win32' ? 'python' : 'python3';
-    const serverScript = path.resolve(
-      __dirname,
-      '..',
-      '..',
-      '..',
-      'integration-platform',
-      'server',
-      'main.py',
-    );
-    serverProcess = spawn(pythonCmd, [serverScript], { stdio: 'inherit' });
-  } else {
-    const serverPath = path.join(
-      process.resourcesPath,
-      'server',
-      process.platform === 'win32' ? 'server.exe' : 'server',
-    );
-    serverProcess = spawn(serverPath, [], { stdio: 'inherit' });
-  }
-
-  serverProcess.on('error', (err: string) => {
-    console.error('Failed to start Python server:', err);
-  });
-
-  serverProcess.on('exit', (code: string) => {
-    console.log(`Python server exited with code ${code}`);
-    serverProcess = null;
-  });
-}
-
 function openInspect(contents: Electron.WebContents | undefined): void {
   if (!isDev || !contents || contents.isDestroyed()) return;
   if (!contents.isDevToolsOpened()) {
     contents.openDevTools({ mode: 'detach' });
   }
   contents.devToolsWebContents?.focus();
-}
-
-function openIntegrationPlatformWindow(route: string): void {
-  if (childWindows && !childWindows.isDestroyed()) {
-    childWindows.show();
-    childWindows.focus();
-    openInspect(childWindows.webContents);
-    return;
-  }
-
-  const bounds = getIntegrationPlatformWindowBounds();
-
-  childWindows = new BrowserWindow({
-    ...bounds,
-    minWidth: 960,
-    minHeight: 640,
-    title: `INTEGRATION PLATFORM — ${getPackagedAppDisplayName()}`,
-    icon: path.join(__dirname, '../assets/icon.ico'),
-    skipTaskbar: process.platform !== 'win32',
-    resizable: true,
-    maximizable: true,
-    minimizable: true,
-    autoHideMenuBar: true,
-    show: false,
-    /** Independent top-level window — draggable across monitors (no parent / always-on-top). */
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      nodeIntegration: true,
-      contextIsolation: false,
-      /**
-       * Packaged UI is a file:// page. Cloud GraphQL/REST calls fail CORS
-       * unless this matches the Lite window, which also turns webSecurity off.
-       */
-      webSecurity: false,
-    },
-  });
-  childWindows.setMenu(null);
-  childWindows.setMenuBarVisibility(false);
-
-  const user = store.get('user');
-  if (user?.userId) {
-    childWindows.webContents.on('did-finish-load', () => {
-      childWindows.webContents.send('send-user', user);
-    });
-  }
-
-  if (isDev) {
-    if (shouldAutoOpenElectronDevTools()) {
-      childWindows.webContents.openDevTools();
-    }
-    childWindows.loadURL(`${getConnectorDevUrl()}#${route}`);
-  } else {
-    childWindows.loadFile(path.join(__dirname, '../index.html'), {
-      hash: route,
-    });
-  }
-
-  childWindows.once('ready-to-show', () => {
-    /** Full screen on the same display as Connect (original behavior). */
-    childWindows.maximize();
-    childWindows.show();
-    childWindows.focus();
-    openInspect(childWindows.webContents);
-  });
-
-  startIntegrationPlatformPythonServer();
-
-  childWindows.on('closed', () => {
-    if (serverProcess) {
-      serverProcess.kill();
-      serverProcess = null;
-      console.info(
-        'Python server stopped because the integration-platform screen was closed.',
-      );
-    }
-    childWindows = null;
-  });
 }
 
 function createWindow() {
@@ -848,20 +707,10 @@ app.whenReady().then(() => {
   //   }
   // });
   app.on('window-all-closed', () => {
-    if (serverProcess) {
-      serverProcess.kill();
-      serverProcess = null;
-    }
     if (process.platform !== 'darwin') {
       app.quit();
     }
   });
-});
-
-ipcMain.on('navigate-to-integration-platform', (_event, route) => {
-  openIntegrationPlatformWindow(
-    typeof route === 'string' && route.trim() ? route : '/integration-platform',
-  );
 });
 
 ipcMain.on('navigate-to-iframe-screen', (event, url, title) => {
@@ -1535,22 +1384,6 @@ ipcMain.handle('read-refresh-token', () => {
   return store.get('refreshToken') || '';
 });
 
-ipcMain.handle('integration-platform-access-token', async (_sender, payload) => {
-  store.set('integrationPlatformAccessToken', payload || '');
-});
-
-ipcMain.handle('read-integration-platform-access-token', () => {
-  return store.get('integrationPlatformAccessToken') || '';
-});
-
-ipcMain.handle('integration-platform-refresh-token', async (_sender, payload) => {
-  store.set('integrationPlatformRefreshToken', payload || '');
-});
-
-ipcMain.handle('read-integration-platform-refresh-token', () => {
-  return store.get('integrationPlatformRefreshToken') || '';
-});
-
 ipcMain.handle('user', async (sender, payload) => {
   store.set('user', payload);
 });
@@ -1927,90 +1760,6 @@ ipcMain.handle('run-mongo-restore', async (event, sourceFolder: string) => {
       detail: msg,
     });
     return { ok: false, error: msg };
-  }
-});
-
-ipcMain.handle('start-server', async (event, ip, tcpPort) => {
-  try {
-    const response = await axios.get(
-      `http://localhost:9000/start-tcp?ip=${ip}&tcpPort=${tcpPort}`,
-    );
-
-    // Ensure the sender is still valid before sending a response
-    if (!event.sender.isDestroyed()) {
-      event.sender.send('server-message', response.data);
-    }
-  } catch (error: any) {
-    // Ensure the sender is still valid before sending an error response
-    if (!event.sender.isDestroyed()) {
-      event.sender.send(
-        'server-message',
-        `Error starting server: ${error.message}`,
-      );
-    }
-    console.error('Error occurred while starting server:', error.message);
-  }
-});
-
-ipcMain.handle('connect-ws', (event) => {
-  const wsUrl = `ws://localhost:6000/ws`;
-  const ws = new WebSocket(wsUrl);
-
-  ws.on('open', () => {
-    if (!event.sender.isDestroyed()) {
-      event.sender.send('ws-connected', 'WebSocket connection established');
-    }
-  });
-
-  ws.on('message', (data: string) => {
-    if (!event.sender.isDestroyed()) {
-      event.sender.send('ws-data', data.toString());
-    }
-  });
-
-  ws.on('close', () => {
-    if (!event.sender.isDestroyed()) {
-      event.sender.send('ws-disconnected', 'WebSocket connection closed');
-    }
-  });
-
-  ws.on('error', (error: any) => {
-    if (!event.sender.isDestroyed()) {
-      event.sender.send('ws-error', error.message);
-    }
-  });
-});
-
-ipcMain.handle('disconnect-ws', async (event, ip, tcpPort) => {
-  if (ws) {
-    ws.close();
-    ws = null;
-  } else {
-    event.sender.send(
-      'ws-error',
-      'No active WebSocket connection to disconnect',
-    );
-  }
-
-  try {
-    const response = await axios.get(
-      `http://localhost:9000/stop?ip=${ip}&tcpPort=${tcpPort}`,
-    );
-    event.sender.send('server-message', response.data);
-  } catch (error: any) {
-    console.error('Error stopping server:', error.message);
-    event.sender.send(
-      'server-message',
-      `Error stopping server: ${error.message}`,
-    );
-  }
-});
-
-ipcMain.handle('send-ws', (event, message) => {
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(message);
-  } else {
-    event.sender.send('ws-error', 'WebSocket is not connected');
   }
 });
 
