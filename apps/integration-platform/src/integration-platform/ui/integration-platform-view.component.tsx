@@ -44,6 +44,7 @@ export function IntegrationPlatformView() {
           settings={model.settings}
           secondsLeft={model.connectSecondsLeft}
           phase={model.connectPhase}
+          onClose={model.cancelConnect}
         />
       ) : null}
       {!model.connecting && model.connectError ? (

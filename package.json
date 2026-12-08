@@ -1,6 +1,6 @@
 {
   "name": "limsplus-desktop-app",
-  "version": "1.0.63",
+  "version": "1.0.66",
   "main": "apps/limsplus-lite/build/electron/main.js",
   "scripts": {
     "bump-version-patch": "node scripts/bump-root-version-patch.js",

@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { IntegrationPlatformService } from '../service';
-import { SERVER_WAIT_MS, probeLinkServer } from './check-link-server';
+import {
+  SERVER_WAIT_MS,
+  probeLinkServer,
+  tcpAddressError,
+} from './check-link-server';
 import { stamp, type LivePiece } from './format-live-message';
 import { openLiveLink } from './live-link';
 import { getReactAppLocalLoginCompany } from '../../../../limsplus-lite/core-utils';
@@ -260,6 +264,8 @@ export function useIntegrationPlatform() {
   const interfaceService = useRef(new IntegrationPlatformService());
   const toastTimer = useRef<number | null>(null);
   const connectTimer = useRef<number | null>(null);
+  const connectTick = useRef<number | null>(null);
+  const connectAttempt = useRef(0);
   const stopLive = useRef<(() => void) | null>(null);
   const logCount = useRef(0);
   const frameCount = useRef(0);
@@ -274,6 +280,8 @@ export function useIntegrationPlatform() {
     () => () => {
       if (toastTimer.current) window.clearTimeout(toastTimer.current);
       if (connectTimer.current) window.clearTimeout(connectTimer.current);
+      if (connectTick.current) window.clearInterval(connectTick.current);
+      connectAttempt.current += 1;
       stopLive.current?.();
     },
     [],
@@ -638,10 +646,15 @@ export function useIntegrationPlatform() {
     setConnectError('');
     stopLive.current?.();
     stopLive.current = null;
+    const attempt = connectAttempt.current + 1;
+    connectAttempt.current = attempt;
+    const alive = () => connectAttempt.current === attempt;
     void (async () => {
       const started = Date.now();
       const deadline = started + SERVER_WAIT_MS;
-      const tick = window.setInterval(() => {
+      if (connectTick.current) window.clearInterval(connectTick.current);
+      connectTick.current = window.setInterval(() => {
+        if (!alive()) return;
         const left = Math.max(
           0,
           Math.ceil((deadline - Date.now()) / 1000),
@@ -649,10 +662,17 @@ export function useIntegrationPlatform() {
         setConnectSecondsLeft(left);
       }, 200);
       let failure = 'The server is not running.';
+      const stopTick = () => {
+        if (connectTick.current) {
+          window.clearInterval(connectTick.current);
+          connectTick.current = null;
+        }
+      };
       const finishWithError = async () => {
         const remain = deadline - Date.now();
         if (remain > 0) await wait(remain);
-        window.clearInterval(tick);
+        if (!alive()) return;
+        stopTick();
         stopLive.current?.();
         stopLive.current = null;
         setConnecting(false);
@@ -660,19 +680,25 @@ export function useIntegrationPlatform() {
       };
       try {
         await paintLoader();
-        while (Date.now() < deadline) {
+        while (alive() && Date.now() < deadline) {
           let blocked: { message: string; retry: boolean } | null = null;
           try {
-            blocked = await probeLinkServer(currentSettings);
+            if (currentSettings.linkType === 'tcpip') {
+              const problem = tcpAddressError(currentSettings);
+              blocked = problem ? { message: problem, retry: false } : null;
+            } else {
+              blocked = await probeLinkServer(currentSettings);
+            }
           } catch (error) {
             blocked = {
               message: error instanceof Error ? error.message : failure,
               retry: true,
             };
           }
+          if (!alive()) return;
           if (blocked && !blocked.retry) {
             failure = blocked.message;
-            window.clearInterval(tick);
+            stopTick();
             setConnecting(false);
             setConnectError(failure);
             return;
@@ -686,16 +712,22 @@ export function useIntegrationPlatform() {
             let liveReady = false;
             const link = openLiveLink(
               currentSettings,
-              (piece) => applyPieces([piece]),
+              (piece) => {
+                if (alive()) applyPieces([piece]);
+              },
               (message) => {
-                if (liveReady) setConnectError(message);
+                if (liveReady && alive()) setConnectError(message);
               },
             );
             stopLive.current = link.stop;
             try {
               await link.ready;
+              if (!alive()) {
+                link.stop();
+                return;
+              }
               liveReady = true;
-              window.clearInterval(tick);
+              stopTick();
               setConnectError('');
               setConnecting(false);
               setSlots((current) =>
@@ -708,7 +740,8 @@ export function useIntegrationPlatform() {
               return;
             } catch (error) {
               link.stop();
-              stopLive.current = null;
+              if (stopLive.current === link.stop) stopLive.current = null;
+              if (!alive()) return;
               resetSession();
               setConnectPhase('waiting');
               failure = error instanceof Error ? error.message : failure;
@@ -718,12 +751,25 @@ export function useIntegrationPlatform() {
           if (remain <= 0) break;
           await wait(Math.min(500, remain));
         }
-        await finishWithError();
+        if (alive()) await finishWithError();
       } catch (error) {
+        if (!alive()) return;
         failure = error instanceof Error ? error.message : failure;
         await finishWithError();
       }
     })();
+  };
+
+  const cancelConnect = () => {
+    connectAttempt.current += 1;
+    if (connectTick.current) {
+      window.clearInterval(connectTick.current);
+      connectTick.current = null;
+    }
+    stopLive.current?.();
+    stopLive.current = null;
+    setConnecting(false);
+    setConnectError('');
   };
 
   const dismissConnectError = () => setConnectError('');
@@ -924,6 +970,7 @@ export function useIntegrationPlatform() {
     connectSecondsLeft,
     connectPhase,
     connectError,
+    cancelConnect,
     dismissConnectError,
     connect,
     disconnect,

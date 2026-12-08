@@ -1,6 +1,6 @@
 {
   "name": "limsplus-lite",
-  "version": "1.0.63",
+  "version": "1.0.66",
   "author": "Lakade Appasaheb",
   "description": "LimsPlus Lite",
   "limsplusProduct": {
@@ -69,7 +69,7 @@
   },
   "build": {
     "appId": "com.limsplus.lite",
-    "productName": "LIMSPLUS Lite 1.0.63",
+    "productName": "LIMSPLUS Lite 1.0.66",
     "copyright": "Copyright © 2026 LimsPlus",
     "publish": null,
     "extends": null,
@@ -154,7 +154,7 @@
       "allowElevation": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "LIMSPLUS Lite 1.0.63",
+      "shortcutName": "LIMSPLUS Lite 1.0.66",
       "uninstallDisplayName": "${productName}",
       "installerIcon": "assets/icon.ico",
       "uninstallerIcon": "assets/icon.ico",
@@ -163,7 +163,7 @@
       "include": "installer/nsis/installer.nsh"
     },
     "dmg": {
-      "title": "LIMSPLUS Lite 1.0.63",
+      "title": "LIMSPLUS Lite 1.0.66",
       "icon": "assets/icon.icns",
       "artifactName": "${productName}.${ext}",
       "contents": [

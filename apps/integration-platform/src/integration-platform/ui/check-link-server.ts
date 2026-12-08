@@ -1,31 +1,66 @@
 import type { PlatformSettings } from './integration-platform.types';
 
 type NetSocket = {
-  setTimeout: (ms: number) => void;
   destroy: () => void;
   once: (event: string, listener: () => void) => void;
+  connect: (options: TcpConnectOptions) => void;
 };
 
-function probeTcp(host: string, port: number, timeoutMs = 2000): Promise<boolean> {
+export type TcpConnectOptions = {
+  host: string;
+  port: number;
+  family: 4 | 6;
+};
+
+/**
+ * Windows tries IPv6 first for names like localhost and can sit on that
+ * attempt until the 20 second connect window is over. Lab instruments listen
+ * on IPv4, so loopback and IPv4 addresses connect as IPv4 immediately.
+ */
+export function tcpConnectOptions(host: string, port: number): TcpConnectOptions {
+  const raw = host.trim();
+  if (raw === '::1' || (raw.includes(':') && !raw.includes('.'))) {
+    return { host: raw, port, family: 6 };
+  }
+  return {
+    host: /^localhost$/i.test(raw) ? '127.0.0.1' : raw,
+    port,
+    family: 4,
+  };
+}
+
+export function tcpAddressError(settings: PlatformSettings): string | null {
+  const ip = settings.tcp.ip.trim();
+  const portText = settings.tcp.port.trim();
+  const port = Number(portText);
+  if (!ip || !portText) {
+    return 'Enter the TCP/IP address and port before connecting.';
+  }
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    return `TCP/IP port ${portText} is not valid.`;
+  }
+  return null;
+}
+
+function probeTcp(options: TcpConnectOptions, timeoutMs = 2000): Promise<boolean> {
   const net = window.require('net') as {
-    Socket: new () => NetSocket & {
-      connect: (port: number, host: string) => void;
-    };
+    Socket: new () => NetSocket;
   };
   return new Promise((resolve) => {
     let settled = false;
+    let timer = 0;
     const socket = new net.Socket();
     const finish = (open: boolean) => {
       if (settled) return;
       settled = true;
+      window.clearTimeout(timer);
       socket.destroy();
       resolve(open);
     };
+    timer = window.setTimeout(() => finish(false), timeoutMs);
     socket.once('connect', () => finish(true));
-    socket.once('timeout', () => finish(false));
     socket.once('error', () => finish(false));
-    socket.setTimeout(timeoutMs);
-    socket.connect(port, host);
+    socket.connect(options);
   });
 }
 
@@ -109,18 +144,15 @@ export async function probeLinkServer(
   settings: PlatformSettings,
 ): Promise<{ message: string; retry: boolean } | null> {
   if (settings.linkType === 'tcpip') {
-    const ip = settings.tcp.ip.trim();
-    const portText = settings.tcp.port.trim();
-    const port = Number(portText);
-    if (!ip || !portText) {
-      return { message: 'Enter the TCP/IP address and port before connecting.', retry: false };
-    }
-    if (!Number.isInteger(port) || port < 1 || port > 65535) {
-      return { message: `TCP/IP port ${portText} is not valid.`, retry: false };
-    }
-    const open = await probeTcp(ip, port, 1500);
+    const problem = tcpAddressError(settings);
+    if (problem) return { message: problem, retry: false };
+    const options = tcpConnectOptions(settings.tcp.ip, Number(settings.tcp.port.trim()));
+    const open = await probeTcp(options, 1500);
     if (!open) {
-      return { message: `TCP/IP server is not running on ${ip}:${port}.`, retry: true };
+      return {
+        message: `TCP/IP server is not running on ${options.host}:${options.port}.`,
+        retry: true,
+      };
     }
     return null;
   }

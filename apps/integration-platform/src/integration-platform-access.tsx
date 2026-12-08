@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { service } from '../../limsplus-lite/core-service/rest-api/api.service';
+import './integration-platform/ui/integration-platform.css';
 
 const { ipcRenderer } = window.require('electron');
 
@@ -193,30 +194,45 @@ export default function IntegrationPlatformAccess({ children }: Props) {
 
   if (state === 'ready') return children;
 
+  if (state === 'checking') {
+    return (
+      <div className='ip-connect-overlay ip-splash' role='status' aria-live='polite'>
+        <div className='ip-connect-card'>
+          <div className='ip-signal' aria-hidden>
+            <i />
+            <i />
+            <i />
+            <b />
+          </div>
+          <p className='ip-connect-kicker'>LIMSPLUS</p>
+          <h2>Integration Platform</h2>
+          <p className='ip-connect-note'>
+            Registering this workstation and preparing access…
+          </p>
+          <div className='ip-connect-bar' aria-hidden>
+            <span />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className='flex min-h-screen w-full items-center justify-center bg-[#1a1a1a] px-6 text-sm text-gray-300'>
       <div className='w-full max-w-md rounded-xl border border-white/10 bg-[#2a2a2a] p-6'>
         <h1 className='text-lg font-semibold text-white'>
           Integration Platform
         </h1>
-        {state === 'checking' ? (
-          <p className='mt-3 text-gray-400'>
-            Registering this workstation and preparing access…
-          </p>
-        ) : (
-          <>
-            <p className='mt-3 text-red-300' role='alert'>
-              {message}
-            </p>
-            <button
-              type='button'
-              className='mt-4 rounded-lg bg-white px-4 py-2 text-sm font-medium text-black'
-              onClick={() => void ensureAccess()}
-            >
-              Try again
-            </button>
-          </>
-        )}
+        <p className='mt-3 text-red-300' role='alert'>
+          {message}
+        </p>
+        <button
+          type='button'
+          className='mt-4 rounded-lg bg-white px-4 py-2 text-sm font-medium text-black'
+          onClick={() => void ensureAccess()}
+        >
+          Try again
+        </button>
       </div>
     </div>
   );

@@ -1,6 +1,9 @@
 body:has(.ip-app),
 body:has(.ip-app) #root,
-body:has(.ip-app) #root > div {
+body:has(.ip-app) #root > div,
+body:has(.ip-splash),
+body:has(.ip-splash) #root,
+body:has(.ip-splash) #root > div {
   margin: 0;
   height: 100vh;
   overflow: hidden;
@@ -1606,7 +1609,19 @@ body:has(.ip-app) #root > div {
   backdrop-filter: blur(8px);
 }
 
+.ip-splash.ip-connect-overlay {
+  background: #1a1a1a;
+  backdrop-filter: none;
+}
+
+.ip-splash .ip-connect-card {
+  background: #1a1a1a;
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: none;
+}
+
 .ip-connect-card {
+  position: relative;
   width: min(420px, 100%);
   padding: 28px 26px 22px;
   border-radius: 20px;
@@ -1617,6 +1632,26 @@ body:has(.ip-app) #root > div {
   border: 1px solid rgba(59, 130, 246, 0.35);
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.48);
   animation: ip-enter 0.22s ease;
+}
+
+.ip-connect-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  color: #cbd5e1;
+  background: rgba(148, 163, 184, 0.14);
+  cursor: pointer;
+}
+
+.ip-connect-close:hover {
+  color: #fff;
+  background: rgba(148, 163, 184, 0.28);
 }
 
 .ip-connect-card h2 {

@@ -1,3 +1,4 @@
+import { tcpConnectOptions } from './check-link-server';
 import type { PlatformSettings } from './integration-platform.types';
 import {
   ackSentPiece,
@@ -54,11 +55,9 @@ export function openLiveLink(
 
   const tasks: Array<Promise<void>> = [];
   if (settings.linkType === 'tcpip' || settings.linkType === 'rs232') {
-    tasks.push(
-      openGateway(closers, (text) => {
-        if (!closed) emit(gatewayReceiver.pushText(text));
-      }),
-    );
+    void openGateway(closers, (text) => {
+      if (!closed) emit(gatewayReceiver.pushText(text));
+    });
   }
   if (settings.linkType === 'tcpip') {
     tasks.push(
@@ -124,45 +123,52 @@ function openTcp(
   onData: (socket: NetSocket, bytes: number[]) => void,
   onLost: (message: string) => void,
 ): Promise<void> {
-  const host = settings.tcp.ip.trim();
-  const port = Number(settings.tcp.port.trim());
+  const options = tcpConnectOptions(
+    settings.tcp.ip,
+    Number(settings.tcp.port.trim()),
+  );
+  const where = `${options.host}:${options.port}`;
   const net = window.require('net') as {
-    connect: (options: { host: string; port: number }) => NetSocket;
+    Socket: new () => NetSocket & {
+      connect: (target: { host: string; port: number; family: 4 | 6 }) => void;
+    };
   };
   return new Promise((resolve, reject) => {
     let opened = false;
     let settled = false;
-    const socket = net.connect({ host, port });
+    let timer = 0;
+    const socket = new net.Socket();
     sockets.push(socket);
     const fail = (error: Error) => {
       if (settled) return;
       settled = true;
+      window.clearTimeout(timer);
       socket.destroy();
       reject(error);
     };
-    socket.setTimeout(8000);
     socket.on('connect', () => {
       if (settled) return;
       settled = true;
       opened = true;
-      socket.setTimeout(0);
+      window.clearTimeout(timer);
       resolve();
     });
     socket.on('data', (chunk) => {
       if (!Buffer.isBuffer(chunk) || isClosed()) return;
       onData(socket, Array.from(chunk));
     });
-    socket.on('timeout', () => {
-      if (opened || isClosed()) return;
-      fail(new Error(`TCP/IP server is not running on ${host}:${port}.`));
-    });
     socket.on('error', () => {
-      if (!opened) fail(new Error(`TCP/IP server is not running on ${host}:${port}.`));
+      if (!opened) fail(new Error(`TCP/IP server is not running on ${where}.`));
     });
     socket.on('close', () => {
       if (!opened || isClosed()) return;
-      onLost(`TCP/IP server closed the connection on ${host}:${port}.`);
+      onLost(`TCP/IP server closed the connection on ${where}.`);
     });
+    timer = window.setTimeout(() => {
+      if (opened) return;
+      fail(new Error(`TCP/IP server is not running on ${where}.`));
+    }, 2500);
+    socket.connect(options);
   });
 }
 

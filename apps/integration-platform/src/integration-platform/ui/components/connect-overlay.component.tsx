@@ -1,5 +1,6 @@
 import { SERVER_WAIT_MS } from '../check-link-server';
 import type { PlatformSettings } from '../integration-platform.types';
+import { Icon } from './icon.component';
 
 const WAIT_SECONDS = SERVER_WAIT_MS / 1000;
 const RING_RADIUS = 52;
@@ -25,16 +26,26 @@ export function ConnectOverlay({
   settings,
   secondsLeft,
   phase,
+  onClose,
 }: {
   settings: PlatformSettings;
   secondsLeft: number;
   phase: 'waiting' | 'opening';
+  onClose: () => void;
 }) {
   const waiting = phase === 'waiting';
   const progress = Math.min(1, Math.max(0, secondsLeft / WAIT_SECONDS));
   return (
     <div className='ip-connect-overlay' role='status' aria-live='polite'>
       <div className='ip-connect-card'>
+        <button
+          type='button'
+          className='ip-connect-close'
+          aria-label='Close'
+          onClick={onClose}
+        >
+          <Icon name='close' size={16} />
+        </button>
         {waiting ? <Countdown secondsLeft={secondsLeft} progress={progress} /> : <Signal />}
         <p className='ip-connect-kicker'>{LINK_LABEL[settings.linkType]}</p>
         <h2>{waiting ? 'Looking for the server' : 'Server found'}</h2>

@@ -38,7 +38,8 @@ export type IconName =
   | 'alert'
   | 'plus'
   | 'lock'
-  | 'unlock';
+  | 'unlock'
+  | 'close';
 
 const PATHS: Record<IconName, string> = {
   beaker: 'M9 3h6M10 3v5L5.5 18A3 3 0 0 0 8.2 22h7.6a3 3 0 0 0 2.7-4L14 8V3',
@@ -79,6 +80,7 @@ const PATHS: Record<IconName, string> = {
   plus: 'M12 5v14M5 12h14',
   lock: 'M8 11V8a4 4 0 0 1 8 0v3M6 11h12v9H6z',
   unlock: 'M8 11V8a4 4 0 0 1 7.4-2M6 11h12v9H6z',
+  close: 'M6 6l12 12M18 6 6 18',
 };
 
 export function Icon({
