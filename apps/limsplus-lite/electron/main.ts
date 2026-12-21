@@ -46,7 +46,9 @@ import {
   clearSecureActivationRecord,
   isLicenseSecurelyActivated,
   migrateLegacyPlaintextFlag,
+  persistDurableLicense,
   persistSecureActivationRecord,
+  readDurableLicense,
 } from './licenseSecureStorage';
 import { ensureFreshInstallOnPackagedStartup } from './freshInstallPurge';
 import installExtension, {
@@ -591,6 +593,43 @@ const messageStore = new MessageStore({
 const instrumentLogStore = new InstrumentLogsStore({
   configName: 'instrument-logs',
 });
+
+function restoreDurableLicenseIntoStore(): void {
+  const savedKey =
+    typeof store.get('activationKey') === 'string'
+      ? String(store.get('activationKey')).trim()
+      : '';
+  const savedProfile = store.get('activationProfile');
+  const savedCompany =
+    typeof store.get('localLoginCompany') === 'string'
+      ? String(store.get('localLoginCompany')).trim()
+      : '';
+  if (savedKey) {
+    persistDurableLicense({
+      activationKey: savedKey,
+      profile:
+        savedProfile && typeof savedProfile === 'object'
+          ? (savedProfile as Record<string, unknown>)
+          : null,
+      localLoginCompany: savedCompany,
+    });
+    if (!isLicenseSecurelyActivated()) {
+      persistSecureActivationRecord(savedKey);
+    }
+    return;
+  }
+
+  const durable = readDurableLicense();
+  if (!durable) return;
+  persistSecureActivationRecord(durable.activationKey);
+  store.set('activationKey', durable.activationKey);
+  if (durable.profile) store.set('activationProfile', durable.profile);
+  if (durable.localLoginCompany) {
+    store.set('localLoginCompany', durable.localLoginCompany);
+  }
+}
+
+restoreDurableLicenseIntoStore();
 
 function openInspect(contents: Electron.WebContents | undefined): void {
   if (!isDev || !contents || contents.isDestroyed()) return;
@@ -1511,6 +1550,12 @@ ipcMain.handle(
       persistSecureActivationRecord(
         typeof activationKey === 'string' ? activationKey : '',
       );
+      persistDurableLicense({
+        activationKey:
+          typeof activationKey === 'string' ? activationKey : '',
+        profile: null,
+        localLoginCompany: '',
+      });
       store.set('licenseActivated', false);
       return { ok: true, message: result.message };
     }
@@ -1568,6 +1613,14 @@ ipcMain.handle(
     if (companyCode) {
       store.set('localLoginCompany', companyCode);
     }
+    persistDurableLicense({
+      activationKey: key,
+      profile:
+        profile && typeof profile === 'object' && !Array.isArray(profile)
+          ? (profile as Record<string, unknown>)
+          : null,
+      localLoginCompany: companyCode,
+    });
 
     return { ok: true };
   },
@@ -1638,6 +1691,7 @@ ipcMain.handle('get-activation-key', () => {
 /** Removes local activation (e.g. on sign-out). Plaintext key is never stored. */
 ipcMain.handle('clear-license-activation', (event) => {
   clearSecureActivationRecord();
+  store.set('activationKey', '');
   store.set('licenseActivated', false);
   store.set('activationProfile', null);
   store.set('localLoginCompany', '');

@@ -2,6 +2,7 @@ import { app } from 'electron';
 import { spawn, ChildProcess } from 'child_process';
 import * as fs from 'fs';
 import * as http from 'http';
+import * as net from 'net';
 import * as path from 'path';
 import { resolveExclusiveLoopbackTcpPort } from './exclusiveLoopbackTcpPort';
 
@@ -96,6 +97,42 @@ export function stopLiteNestBackend(): void {
   nestLiteChild = null;
 }
 
+function loopbackHosts(host: string): string[] {
+  if (host === '127.0.0.1') return ['127.0.0.1', '::1'];
+  return [host];
+}
+
+function tcpAccepts(port: number, host: string, timeoutMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = net.connect({ port, host });
+    let settled = false;
+    const finish = (open: boolean) => {
+      if (settled) return;
+      settled = true;
+      socket.destroy();
+      resolve(open);
+    };
+    socket.setTimeout(timeoutMs);
+    socket.once('connect', () => finish(true));
+    socket.once('timeout', () => finish(false));
+    socket.once('error', () => finish(false));
+  });
+}
+
+function httpResponds(url: string, timeoutMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const req = http.get(url, { timeout: timeoutMs }, (res) => {
+      res.resume();
+      resolve(true);
+    });
+    req.on('error', () => resolve(false));
+    req.on('timeout', () => {
+      req.destroy();
+      resolve(false);
+    });
+  });
+}
+
 function waitForHttpAnyResponse(
   port: number,
   host: string,
@@ -103,32 +140,40 @@ function waitForHttpAnyResponse(
 ): Promise<void> {
   const raw = process.env.LIMS_LITE_BACKEND_HEALTH_PATH ?? '/';
   const pathPart = raw.startsWith('/') ? raw : `/${raw}`;
-  const url = `http://${host}:${port}${pathPart}`;
+  const hosts = loopbackHosts(host);
   const deadline = Date.now() + timeoutMs;
 
   return new Promise((resolve, reject) => {
-    const attempt = (): void => {
+    const attempt = async (): Promise<void> => {
       if (Date.now() > deadline) {
+        const tried = hosts
+          .map((item) => `http://${item.includes(':') ? `[${item}]` : item}:${port}${pathPart}`)
+          .join(', ');
         reject(
           new Error(
-            `Lite Nest API did not become ready within ${timeoutMs}ms (${url}). Check backend logs and LIMS_LITE_BACKEND_HEALTH_PATH.`,
+            `Lite Nest API did not become ready within ${timeoutMs}ms (${tried}). Check backend logs and LIMS_LITE_BACKEND_HEALTH_PATH.`,
           ),
         );
         return;
       }
-      const req = http.get(url, { timeout: 2000 }, (res) => {
-        res.resume();
-        resolve();
-      });
-      req.on('error', () => {
-        setTimeout(attempt, 500);
-      });
-      req.on('timeout', () => {
-        req.destroy();
-        setTimeout(attempt, 500);
-      });
+      for (const item of hosts) {
+        const urlHost = item.includes(':') ? `[${item}]` : item;
+        const url = `http://${urlHost}:${port}${pathPart}`;
+        if (await httpResponds(url, 2000)) {
+          resolve();
+          return;
+        }
+        /** Listening is enough. Windows can accept TCP while GET / is still slow. */
+        if (await tcpAccepts(port, item, 800)) {
+          resolve();
+          return;
+        }
+      }
+      setTimeout(() => {
+        void attempt();
+      }, 500);
     };
-    attempt();
+    void attempt();
   });
 }
 
@@ -310,7 +355,17 @@ export async function startLiteNestBackend(options: {
     });
   });
 
-  await Promise.race([httpReady, failure]);
+  try {
+    await Promise.race([httpReady, failure]);
+  } catch (err) {
+    const base = err instanceof Error ? err.message : String(err);
+    if (logTail.length > 0 && !base.includes('Recent Nest Lite API output')) {
+      throw new Error(
+        `${base}\n\nRecent Nest Lite API output:\n${logTail.join('\n')}`,
+      );
+    }
+    throw err;
+  }
 
   return {
     apiBaseUrl: `http://${LIMS_LITE_API_HOST}:${port}`,

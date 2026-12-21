@@ -23,6 +23,41 @@ function die(msg) {
   process.exit(1);
 }
 
+/**
+ * The service listens on every interface and ignores PORT/HOST.
+ * Lite health-checks 127.0.0.1, and on Windows an IPv6-only bind never answers that.
+ */
+function patchLiteBackendListen(mainJs) {
+  if (!fs.existsSync(mainJs)) {
+    die(`missing ${mainJs} after copy`);
+  }
+  let source = fs.readFileSync(mainJs, 'utf8');
+  if (source.includes('api server listening on http://${HOST}:${PORT}')) {
+    return;
+  }
+  const portLine = 'const PORT = 8080;';
+  const listenCall = 'await app.listen(PORT, () => {';
+  if (!source.includes(portLine) || !source.includes(listenCall)) {
+    die(
+      `${mainJs} does not contain the expected Nest listen call. Update patchLiteBackendListen.`,
+    );
+  }
+  source = source.replace(
+    portLine,
+    "const PORT = Number.parseInt(process.env.PORT || '8080', 10) || 8080;\nconst HOST = (process.env.HOST && String(process.env.HOST).trim()) || '127.0.0.1';",
+  );
+  source = source.replace(
+    listenCall,
+    'await app.listen(PORT, HOST, () => {',
+  );
+  source = source.replace(
+    'console.log(`api server listening on port : ${PORT}`);',
+    'console.log(`api server listening on http://${HOST}:${PORT}`);',
+  );
+  fs.writeFileSync(mainJs, source);
+  console.log('copy-backend: Nest listens on HOST:PORT (127.0.0.1 by default)');
+}
+
 if (!fs.existsSync(distSrc)) {
   die(
     `missing ${distSrc} — build the service first (e.g. cd limsplus-service && yarn build).`,
@@ -37,6 +72,7 @@ fs.mkdirSync(path.dirname(dest), { recursive: true });
 fs.mkdirSync(dest, { recursive: true });
 fs.cpSync(distSrc, dest, { recursive: true });
 fs.cpSync(nmSrc, path.join(dest, 'node_modules'), { recursive: true });
+patchLiteBackendListen(path.join(dest, 'main.js'));
 
 const links = rewriteSymlinksInside(dest);
 console.log(

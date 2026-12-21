@@ -6,6 +6,7 @@ import { app } from 'electron';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { backupLicenseFromUserDataDirs } from './licenseSecureStorage';
 
 const INSTALL_STATE_BASENAME = '.lims-connect-install-state.json';
 const BUNDLED_IDENTITY_BASENAME = 'install-identity.json';
@@ -213,6 +214,10 @@ export function ensureFreshInstallOnPackagedStartup(): void {
   }
 
   const userDataPath = app.getPath('userData');
+  backupLicenseFromUserDataDirs([
+    userDataPath,
+    ...listLegacyProductDataDirs(),
+  ]);
   const stored = readJsonFile<StoredInstallState>(
     path.join(userDataPath, INSTALL_STATE_BASENAME),
   );
