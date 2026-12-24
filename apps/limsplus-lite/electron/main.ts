@@ -594,25 +594,38 @@ const instrumentLogStore = new InstrumentLogsStore({
   configName: 'instrument-logs',
 });
 
-function restoreDurableLicenseIntoStore(): void {
-  const savedKey =
-    typeof store.get('activationKey') === 'string'
-      ? String(store.get('activationKey')).trim()
-      : '';
+function storeText(key: string): string {
+  const value = store.get(key);
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function syncDurableLicenseFromStore(): void {
+  const activationKey = storeText('activationKey');
+  if (!activationKey) return;
   const savedProfile = store.get('activationProfile');
-  const savedCompany =
-    typeof store.get('localLoginCompany') === 'string'
-      ? String(store.get('localLoginCompany')).trim()
-      : '';
+  persistDurableLicense({
+    activationKey,
+    profile:
+      savedProfile && typeof savedProfile === 'object'
+        ? (savedProfile as Record<string, unknown>)
+        : null,
+    localLoginCompany: storeText('localLoginCompany'),
+    accessToken: storeText('accessToken'),
+    refreshToken: storeText('refreshToken'),
+  });
+}
+
+function restoreDurableLicenseIntoStore(): void {
+  const savedKey = storeText('activationKey');
   if (savedKey) {
-    persistDurableLicense({
-      activationKey: savedKey,
-      profile:
-        savedProfile && typeof savedProfile === 'object'
-          ? (savedProfile as Record<string, unknown>)
-          : null,
-      localLoginCompany: savedCompany,
-    });
+    const durable = readDurableLicense();
+    if (!storeText('accessToken') && durable?.accessToken) {
+      store.set('accessToken', durable.accessToken);
+    }
+    if (!storeText('refreshToken') && durable?.refreshToken) {
+      store.set('refreshToken', durable.refreshToken);
+    }
+    syncDurableLicenseFromStore();
     if (!isLicenseSecurelyActivated()) {
       persistSecureActivationRecord(savedKey);
     }
@@ -621,15 +634,16 @@ function restoreDurableLicenseIntoStore(): void {
 
   const durable = readDurableLicense();
   if (!durable) return;
+  persistDurableLicense(durable);
   persistSecureActivationRecord(durable.activationKey);
   store.set('activationKey', durable.activationKey);
   if (durable.profile) store.set('activationProfile', durable.profile);
   if (durable.localLoginCompany) {
     store.set('localLoginCompany', durable.localLoginCompany);
   }
+  if (durable.accessToken) store.set('accessToken', durable.accessToken);
+  if (durable.refreshToken) store.set('refreshToken', durable.refreshToken);
 }
-
-restoreDurableLicenseIntoStore();
 
 function openInspect(contents: Electron.WebContents | undefined): void {
   if (!isDev || !contents || contents.isDestroyed()) return;
@@ -733,6 +747,7 @@ function shouldInstallReactDeveloperTools(): boolean {
 }
 
 app.whenReady().then(() => {
+  restoreDurableLicenseIntoStore();
   if (shouldInstallReactDeveloperTools()) {
     installExtension(REACT_DEVELOPER_TOOLS)
       .then((name) => console.log(`Added Extension:  ${name}`))
@@ -1409,6 +1424,7 @@ app.on('before-quit', async (event) => {
 
 ipcMain.handle('accessToken', async (sender, payload) => {
   store.set('accessToken', payload);
+  syncDurableLicenseFromStore();
 });
 
 ipcMain.handle('read-access-token', () => {
@@ -1417,6 +1433,7 @@ ipcMain.handle('read-access-token', () => {
 
 ipcMain.handle('refreshToken', async (_sender, payload) => {
   store.set('refreshToken', payload || '');
+  syncDurableLicenseFromStore();
 });
 
 ipcMain.handle('read-refresh-token', () => {
@@ -1517,6 +1534,7 @@ ipcMain.handle('get-desktop-activation-system-info', () => {
 });
 
 ipcMain.handle('get-license-activation-status', () => {
+  restoreDurableLicenseIntoStore();
   migrateLegacyPlaintextFlag(!!store.get('licenseActivated'));
   if (store.get('licenseActivated')) {
     store.set('licenseActivated', false);
@@ -1613,14 +1631,23 @@ ipcMain.handle(
     if (companyCode) {
       store.set('localLoginCompany', companyCode);
     }
-    persistDurableLicense({
+    const savedOnThisComputer = persistDurableLicense({
       activationKey: key,
       profile:
         profile && typeof profile === 'object' && !Array.isArray(profile)
           ? (profile as Record<string, unknown>)
           : null,
       localLoginCompany: companyCode,
+      accessToken: storeText('accessToken'),
+      refreshToken: storeText('refreshToken'),
     });
+    if (!savedOnThisComputer) {
+      return {
+        ok: false,
+        message:
+          'Activation succeeded, but the license could not be saved for this computer.',
+      };
+    }
 
     return { ok: true };
   },

@@ -238,9 +238,9 @@ function readRecord(): ActivationRecord | null {
   }
 }
 
-/** True when a valid, untampered activation blob exists for this machine. */
+/** True when a valid activation blob exists in app data or the machine license folder. */
 export function isLicenseSecurelyActivated(): boolean {
-  return readRecord() !== null;
+  return readRecord() !== null || readDurableLicense() !== null;
 }
 
 /**
@@ -284,11 +284,15 @@ export function clearSecureActivationRecord(): void {
 }
 
 const DURABLE_HEADER = 'AE:v2:';
+const DURABLE_KEY_HEADER = 'AE:v3:';
+const DURABLE_KEY_NAME = 'machine.key';
 
 export type DurableLicense = {
   activationKey: string;
   profile: Record<string, unknown> | null;
   localLoginCompany: string;
+  accessToken?: string;
+  refreshToken?: string;
 };
 
 function durableLicenseDirs(): string[] {
@@ -315,10 +319,63 @@ function durableLicenseDirs(): string[] {
   return dirs;
 }
 
-function durableLicensePaths(): string[] {
-  return durableLicenseDirs().map((dir) =>
-    path.join(dir, ACTIVATION_FILE_BASENAME),
-  );
+function loadOrCreateMachineKey(dir: string): Buffer | null {
+  const keyPath = path.join(dir, DURABLE_KEY_NAME);
+  try {
+    if (fs.existsSync(keyPath)) {
+      const existing = fs.readFileSync(keyPath);
+      if (existing.length === 32) return existing;
+    }
+  } catch {
+    /* create a new key below */
+  }
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    const created = crypto.randomBytes(32);
+    fs.writeFileSync(keyPath, created, { mode: 0o600 });
+    return created;
+  } catch (err) {
+    console.warn(
+      '[LimsPlus] could not store machine license key:',
+      keyPath,
+      err instanceof Error ? err.message : err,
+    );
+    return null;
+  }
+}
+
+function readMachineKey(dir: string): Buffer | null {
+  try {
+    const existing = fs.readFileSync(path.join(dir, DURABLE_KEY_NAME));
+    return existing.length === 32 ? existing : null;
+  } catch {
+    return null;
+  }
+}
+
+function encryptWithKey(plaintext: string, key: Buffer, header: string): Buffer {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const enc = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return Buffer.concat([Buffer.from(header, 'utf8'), iv, tag, enc]);
+}
+
+function decryptWithKey(fileBuf: Buffer, key: Buffer, header: string): string | null {
+  const headerBuf = Buffer.from(header, 'utf8');
+  if (fileBuf.subarray(0, headerBuf.length).toString('utf8') !== header) return null;
+  try {
+    const raw = fileBuf.subarray(headerBuf.length);
+    if (raw.length < 12 + 16 + 1) return null;
+    const iv = raw.subarray(0, 12);
+    const tag = raw.subarray(12, 28);
+    const data = raw.subarray(28);
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
+  } catch {
+    return null;
+  }
 }
 
 function deriveDurableKey(salt: Buffer): Buffer {
@@ -330,23 +387,7 @@ function deriveDurableKey(salt: Buffer): Buffer {
   return crypto.scryptSync(material, salt, 32);
 }
 
-function encryptDurable(plaintext: string): Buffer {
-  const salt = crypto.randomBytes(16);
-  const key = deriveDurableKey(salt);
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-  const enc = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return Buffer.concat([
-    Buffer.from(DURABLE_HEADER, 'utf8'),
-    salt,
-    iv,
-    tag,
-    enc,
-  ]);
-}
-
-function decryptDurable(fileBuf: Buffer): string | null {
+function decryptLegacyDurable(fileBuf: Buffer): string | null {
   const header = Buffer.from(DURABLE_HEADER, 'utf8');
   if (fileBuf.subarray(0, header.length).toString('utf8') !== DURABLE_HEADER) {
     return null;
@@ -373,22 +414,40 @@ function decryptDurable(fileBuf: Buffer): string | null {
 }
 
 /** Encrypted license kept outside the app data folder that uninstall deletes. */
-export function persistDurableLicense(input: DurableLicense): void {
+export function persistDurableLicense(input: DurableLicense): boolean {
   const key = input.activationKey.trim();
-  if (!key) return;
+  if (!key) return false;
+  const previous = readDurableLicense();
+  const accessToken =
+    input.accessToken !== undefined
+      ? input.accessToken.trim()
+      : previous?.accessToken?.trim() || '';
+  const refreshToken =
+    input.refreshToken !== undefined
+      ? input.refreshToken.trim()
+      : previous?.refreshToken?.trim() || '';
   const payload = JSON.stringify({
-    v: 2,
+    v: 3,
     activationKey: key,
     profile: input.profile,
     localLoginCompany: input.localLoginCompany.trim(),
+    accessToken,
+    refreshToken,
     machineId: machineBindingDigest(),
     activatedAt: new Date().toISOString(),
   });
-  const encrypted = encryptDurable(payload);
-  for (const filePath of durableLicensePaths()) {
+  let saved = false;
+  for (const dir of durableLicenseDirs()) {
+    const machineKey = loadOrCreateMachineKey(dir);
+    if (!machineKey) continue;
+    const filePath = path.join(dir, ACTIVATION_FILE_BASENAME);
     try {
-      fs.mkdirSync(path.dirname(filePath), { recursive: true });
-      fs.writeFileSync(filePath, encrypted, { mode: 0o600 });
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(filePath, encryptWithKey(payload, machineKey, DURABLE_KEY_HEADER), {
+        mode: 0o600,
+      });
+      saved = true;
+      console.info('[LimsPlus] machine license saved:', filePath);
     } catch (err) {
       console.warn(
         '[LimsPlus] could not save machine license:',
@@ -397,21 +456,28 @@ export function persistDurableLicense(input: DurableLicense): void {
       );
     }
   }
+  return saved;
 }
 
 export function readDurableLicense(): DurableLicense | null {
-  for (const filePath of durableLicensePaths()) {
+  for (const dir of durableLicenseDirs()) {
+    const filePath = path.join(dir, ACTIVATION_FILE_BASENAME);
     if (!fs.existsSync(filePath)) continue;
     try {
-      const plain = decryptDurable(fs.readFileSync(filePath));
+      const fileBuf = fs.readFileSync(filePath);
+      const machineKey = readMachineKey(dir);
+      const plain =
+        (machineKey && decryptWithKey(fileBuf, machineKey, DURABLE_KEY_HEADER)) ||
+        decryptLegacyDurable(fileBuf);
       if (!plain) continue;
       const parsed = JSON.parse(plain) as {
         activationKey?: unknown;
         profile?: unknown;
         localLoginCompany?: unknown;
+        accessToken?: unknown;
+        refreshToken?: unknown;
         machineId?: unknown;
       };
-      if (parsed.machineId !== machineBindingDigest()) continue;
       const activationKey =
         typeof parsed.activationKey === 'string' ? parsed.activationKey.trim() : '';
       if (!activationKey) continue;
@@ -425,7 +491,17 @@ export function readDurableLicense(): DurableLicense | null {
         typeof parsed.localLoginCompany === 'string'
           ? parsed.localLoginCompany.trim()
           : '';
-      return { activationKey, profile, localLoginCompany };
+      const accessToken =
+        typeof parsed.accessToken === 'string' ? parsed.accessToken.trim() : '';
+      const refreshToken =
+        typeof parsed.refreshToken === 'string' ? parsed.refreshToken.trim() : '';
+      return {
+        activationKey,
+        profile,
+        localLoginCompany,
+        accessToken,
+        refreshToken,
+      };
     } catch {
       /* try the next copy */
     }
@@ -434,11 +510,14 @@ export function readDurableLicense(): DurableLicense | null {
 }
 
 export function clearDurableLicense(): void {
-  for (const filePath of durableLicensePaths()) {
-    try {
-      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
-    } catch {
-      /* ignore */
+  for (const dir of durableLicenseDirs()) {
+    for (const name of [ACTIVATION_FILE_BASENAME, DURABLE_KEY_NAME]) {
+      const filePath = path.join(dir, name);
+      try {
+        if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+      } catch {
+        /* ignore */
+      }
     }
   }
 }
@@ -457,6 +536,8 @@ export function backupLicenseFromUserDataDirs(dirs: string[]): void {
         activationKey?: unknown;
         activationProfile?: unknown;
         localLoginCompany?: unknown;
+        accessToken?: unknown;
+        refreshToken?: unknown;
       };
       const activationKey =
         typeof prefs.activationKey === 'string' ? prefs.activationKey.trim() : '';
@@ -471,7 +552,15 @@ export function backupLicenseFromUserDataDirs(dirs: string[]): void {
         typeof prefs.localLoginCompany === 'string'
           ? prefs.localLoginCompany.trim()
           : '';
-      persistDurableLicense({ activationKey, profile, localLoginCompany });
+      persistDurableLicense({
+        activationKey,
+        profile,
+        localLoginCompany,
+        accessToken:
+          typeof prefs.accessToken === 'string' ? prefs.accessToken.trim() : '',
+        refreshToken:
+          typeof prefs.refreshToken === 'string' ? prefs.refreshToken.trim() : '',
+      });
       return;
     } catch {
       /* try the next folder */

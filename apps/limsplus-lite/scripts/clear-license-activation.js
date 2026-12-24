@@ -59,15 +59,17 @@ for (const folder of folders) {
 }
 
 for (const folder of durableDirs) {
-  const filePath = path.join(folder, LICENSE_FILE);
-  if (!fs.existsSync(filePath)) continue;
-  try {
-    fs.unlinkSync(filePath);
-    console.log(`Removed: ${filePath}`);
-    removed += 1;
-  } catch (err) {
-    console.error(`Failed to remove ${filePath}:`, err.message);
-    process.exitCode = 1;
+  for (const name of [LICENSE_FILE, 'machine.key']) {
+    const filePath = path.join(folder, name);
+    if (!fs.existsSync(filePath)) continue;
+    try {
+      fs.unlinkSync(filePath);
+      console.log(`Removed: ${filePath}`);
+      removed += 1;
+    } catch (err) {
+      console.error(`Failed to remove ${filePath}:`, err.message);
+      process.exitCode = 1;
+    }
   }
 }
 

@@ -44,6 +44,43 @@ function DashboardWithWelcome({ activationProfile }: DashboardWithWelcomeProps) 
   );
 }
 
+async function renewDesktopSession(
+  systemConfig: Record<string, unknown>,
+): Promise<string> {
+  const activationKey = String(
+    (await ipcRenderer.invoke('get-activation-key')) || '',
+  ).trim();
+  if (!activationKey) return '';
+  const profile = (await ipcRenderer.invoke(
+    'get-activation-profile',
+  )) as DesktopActivationProfile | null;
+  const clientName =
+    profile?.desktopAppConfiguration?.sessionDetails?.systemConfig?.clientName;
+  const result = (await service
+    .post('/company/activationDesktopApp', {
+      filter: {
+        activeKey: activationKey,
+        systemConfig: {
+          ...(typeof clientName === 'string' && clientName.trim()
+            ? { clientName: clientName.trim() }
+            : {}),
+          ...systemConfig,
+        },
+      },
+    })
+    .then((response) => response.data)) as {
+    success?: boolean | number;
+    accessToken?: string;
+    refreshToken?: string;
+  };
+  if (!result?.success || !result.accessToken) return '';
+  await ipcRenderer.invoke('accessToken', result.accessToken);
+  if (result.refreshToken) {
+    await ipcRenderer.invoke('refreshToken', result.refreshToken);
+  }
+  return result.accessToken.trim();
+}
+
 function App() {
   const [licenseReady, setLicenseReady] = useState<
     'checking' | 'required' | 'activated'
@@ -130,24 +167,35 @@ function App() {
     if (isIntegrationProduct || licenseReady !== 'activated') return;
     let cancelled = false;
     void (async () => {
-      const accessToken = String(
+      let accessToken = String(
         (await ipcRenderer.invoke('read-access-token')) || '',
       ).trim();
-      const refreshToken = String(
+      let refreshToken = String(
         (await ipcRenderer.invoke('read-refresh-token')) || '',
       ).trim();
-      const saved = Boolean(accessToken || refreshToken);
       if (cancelled) return;
-      if (saved) setDesktopSession('active');
+      if (accessToken || refreshToken) setDesktopSession('active');
       else setDesktopSession('checking');
       if (!navigator.onLine) {
-        if (!saved) setDesktopSession('unreachable');
+        if (!accessToken && !refreshToken) setDesktopSession('unreachable');
         return;
       }
       try {
-        const systemConfig = await ipcRenderer.invoke(
+        const systemConfig = (await ipcRenderer.invoke(
           'get-desktop-activation-system-info',
-        );
+        )) as Record<string, unknown>;
+        if (!accessToken) {
+          const renewed = await renewDesktopSession(systemConfig);
+          if (cancelled) return;
+          if (renewed) {
+            accessToken = renewed;
+            setDesktopSession('active');
+          }
+        }
+        if (!accessToken) {
+          setDesktopSession('unreachable');
+          return;
+        }
         const result = (await service
           .post('/company/desktopSessionStatus', {
             filter: {
@@ -171,7 +219,9 @@ function App() {
         }
         setDesktopSession(result?.active ? 'active' : 'revoked');
       } catch {
-        if (!cancelled && !saved) setDesktopSession('unreachable');
+        if (!cancelled && !accessToken && !refreshToken) {
+          setDesktopSession('unreachable');
+        }
       }
     })();
     return () => {
@@ -234,8 +284,8 @@ function App() {
         <div className='flex min-h-screen w-full items-center justify-center bg-[#1a1a1a] px-6 text-sm text-gray-300'>
           <div className='w-full max-w-md rounded-xl border border-white/10 bg-[#2a2a2a] p-6'>
             <p>
-              Connect to the internet the first time so this workstation can
-              save an access token. After that, Lite keeps working offline.
+              Connect to the internet so this workstation can restore its
+              access token. After that, Lite keeps working offline.
             </p>
             <button
               type='button'

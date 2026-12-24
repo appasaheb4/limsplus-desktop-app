@@ -21,16 +21,6 @@
   CreateShortCut "$SMPROGRAMS\Uninstall ${SHORTCUT_NAME}.lnk" "$INSTDIR\${UNINSTALL_FILENAME}" "$0" "$INSTDIR\uninstallerIcon.ico" 0 "" "" "Uninstall ${PRODUCT_NAME}"
   ClearErrors
   System::Call 'Shell32::SHChangeNotify(i 0x8000000, i 0, i 0, i 0)'
-
-  SetShellVarContext current
-  RMDir /r "$APPDATA\${PRODUCT_NAME}"
-  RMDir /r "$LOCALAPPDATA\${PRODUCT_NAME}"
-  RMDir /r "$APPDATA\limsplus-connect"
-  RMDir /r "$LOCALAPPDATA\limsplus-connect"
-  RMDir /r "$APPDATA\LimsPlus Connect"
-  RMDir /r "$LOCALAPPDATA\LimsPlus Connect"
-  RMDir /r "$APPDATA\LIMSPLUS Connect"
-  RMDir /r "$LOCALAPPDATA\LIMSPLUS Connect"
 !macroend
 
 !macro customUnInstall
