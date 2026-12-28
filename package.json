@@ -11,8 +11,9 @@
     "bundle-lite-resources": "node scripts/copy-lite-frontend.js && node scripts/copy-lite-backend.js",
     "build-server": "cd apps/limsplus-lite && node build-server.js",
     "dump-database": "node scripts/dump-local-mongo.js",
+    "dump-instrument-masters": "node scripts/dump-instrument-masters.js",
     "dev:lite": "yarn --cwd apps/limsplus-lite dev",
-    "dev:integration": "cross-env REACT_APP_PRODUCT=integration-platform LIMSPLUS_PRODUCT=integration-platform yarn --cwd apps/limsplus-lite dev",
+    "dev:integration": "yarn dump-instrument-masters && cross-env REACT_APP_PRODUCT=integration-platform LIMSPLUS_PRODUCT=integration-platform yarn --cwd apps/limsplus-lite dev",
     "build": "node scripts/build-products.js",
     "build:win": "node scripts/build-products.js win",
     "build:mac": "node scripts/build-products.js mac",
@@ -35,5 +36,8 @@
   "devDependencies": {
     "cross-env": "^7.0.3",
     "electron-builder": "^25.1.8"
+  },
+  "dependencies": {
+    "json-rules-engine": "^7.3.1"
   }
 }

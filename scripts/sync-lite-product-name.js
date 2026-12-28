@@ -76,6 +76,11 @@ function extraResourcesFor(productId) {
         to: 'server/',
         filter: ['**/*'],
       },
+      {
+        from: '../integration-platform/data',
+        to: 'data',
+        filter: ['**/*'],
+      },
       installIdentity,
     ];
   }

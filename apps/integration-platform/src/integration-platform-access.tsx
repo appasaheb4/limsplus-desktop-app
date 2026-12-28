@@ -57,17 +57,31 @@ export default function IntegrationPlatformAccess({ children }: Props) {
       setState('checking');
       setMessage('');
     }
+    let localCount = 0;
     try {
+      const localMasters = (await ipcRenderer.invoke(
+        'load-instrument-masters',
+      )) as { records?: unknown[] } | unknown[] | null;
+      localCount = Array.isArray(localMasters)
+        ? localMasters.length
+        : Array.isArray(localMasters?.records)
+          ? localMasters?.records.length || 0
+          : 0;
+      if (localCount > 0) {
+        setState('ready');
+        if (!navigator.onLine) return;
+      }
+
       const saved = await readSavedTokens();
       const hasSaved = Boolean(saved.access || saved.refresh);
 
       if (!navigator.onLine) {
-        if (hasSaved) {
+        if (hasSaved || localCount > 0) {
           setState('ready');
           return;
         }
         setMessage(
-          'Connect to the internet the first time so this workstation can save an access token.',
+          'Local instrument master data is missing. Start the app once after the local database dump.',
         );
         setState('error');
         return;
@@ -97,6 +111,10 @@ export default function IntegrationPlatformAccess({ children }: Props) {
       }
 
       if (!result?.success) {
+        if (localCount > 0) {
+          setState('ready');
+          return;
+        }
         setMessage(
           result?.message ||
             'This workstation’s token is no longer valid.',
@@ -118,6 +136,10 @@ export default function IntegrationPlatformAccess({ children }: Props) {
         );
       }
       if (!result.accessToken && !hasSaved && !result.refreshToken) {
+        if (localCount > 0) {
+          setState('ready');
+          return;
+        }
         setMessage(
           result.message ||
             'Could not register this workstation for Integration Platform.',
@@ -157,8 +179,16 @@ export default function IntegrationPlatformAccess({ children }: Props) {
             setState('ready');
             return;
           }
+          if (localCount > 0) {
+            setState('ready');
+            return;
+          }
           setMessage(result?.message || text);
         } catch (retryError: unknown) {
+          if (localCount > 0) {
+            setState('ready');
+            return;
+          }
           setMessage(
             retryError instanceof Error ? retryError.message : text,
           );
@@ -168,6 +198,18 @@ export default function IntegrationPlatformAccess({ children }: Props) {
       }
       const saved = await readSavedTokens();
       if (saved.access || saved.refresh) {
+        setState('ready');
+        return;
+      }
+      const localMasters = (await ipcRenderer.invoke(
+        'load-instrument-masters',
+      )) as { records?: unknown[] } | unknown[] | null;
+      localCount = Array.isArray(localMasters)
+        ? localMasters.length
+        : Array.isArray(localMasters?.records)
+          ? localMasters?.records.length || 0
+          : 0;
+      if (localCount > 0) {
         setState('ready');
         return;
       }
@@ -207,7 +249,7 @@ export default function IntegrationPlatformAccess({ children }: Props) {
           <p className='ip-connect-kicker'>LIMSPLUS</p>
           <h2>Integration Platform</h2>
           <p className='ip-connect-note'>
-            Registering this workstation and preparing access…
+            Loading local instrument masters…
           </p>
           <div className='ip-connect-bar' aria-hidden>
             <span />

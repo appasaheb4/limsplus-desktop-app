@@ -17,7 +17,8 @@
     "jsx": "react-jsx",
     "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"]
+      "@/*": ["src/*"],
+      "json-rules-engine": ["node_modules/json-rules-engine"]
     }
   },
   "include": [

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { IntegrationPlatformService } from '../service';
+import { filterInstrumentMasters } from '../service/instrument-rules';
 import {
   SERVER_WAIT_MS,
   probeLinkServer,
@@ -19,11 +20,8 @@ import {
 import {
   applyInterfaceRecord,
   clearSelection,
-  departmentsFor,
   findInterfaceRecord,
-  instrumentTypesFor,
   instrumentsForSelection,
-  labsFor,
   protocolIdFromRecord,
   preferredEnvironment,
   uniqueText,
@@ -261,6 +259,12 @@ export function useIntegrationPlatform() {
   const [interfaceRecords, setInterfaceRecords] = useState<
     InterfaceManagerRecord[]
   >([]);
+  const [labs, setLabs] = useState<string[]>([]);
+  const [departments, setDepartments] = useState<string[]>([]);
+  const [instrumentTypes, setInstrumentTypes] = useState<string[]>([]);
+  const [instrumentOptions, setInstrumentOptions] = useState<
+    ReturnType<typeof instrumentsForSelection>
+  >([]);
   const interfaceService = useRef(new IntegrationPlatformService());
   const toastTimer = useRef<number | null>(null);
   const connectTimer = useRef<number | null>(null);
@@ -323,20 +327,18 @@ export function useIntegrationPlatform() {
         );
       }
       interfaceService.current
-        .listInterfaceManagers({ input: { page: 1, limit: 1000 } })
+        .listInterfaceManagers()
         .then((response) => {
           if (!active) return;
           const rows = (response?.interfaceManagers?.data ||
             []) as InterfaceManagerRecord[];
-          const scoped = companyCode
-            ? rows.filter(
-                (row) => !row.companyCode || row.companyCode === companyCode,
-              )
-            : rows;
-          setInterfaceRecords(scoped);
+          setInterfaceRecords(rows);
+          if (!rows.length) {
+            notify('No local instrument master records were found');
+          }
         })
         .catch(() => {
-          if (active) notify('Unable to load interface manager records');
+          if (active) notify('Unable to load local instrument master records');
         });
     };
     const onUser = (
@@ -532,26 +534,57 @@ export function useIntegrationPlatform() {
     interfaceRecords.map((record) => record.environment),
   );
 
-  // console.log({ environments });
-
-  const labs = labsFor(interfaceRecords, settings.environment);
-  const departments = departmentsFor(
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const companyCode = settings.companyCode;
+      const environment = settings.environment;
+      const lab = settings.lab;
+      const department = settings.department;
+      const query = async (facts: {
+        environment?: string;
+        lab?: string;
+        department?: string;
+      }) => {
+        const scoped = await filterInstrumentMasters(interfaceRecords, {
+          companyCode,
+          ...facts,
+        });
+        if (scoped.length || !companyCode) return scoped;
+        return filterInstrumentMasters(interfaceRecords, facts);
+      };
+      const labRows = environment ? await query({ environment }) : [];
+      const departmentRows =
+        environment && lab ? await query({ environment, lab }) : [];
+      const instrumentRows =
+        environment && lab && department
+          ? await query({ environment, lab, department })
+          : [];
+      if (!active) return;
+      setLabs(uniqueText(labRows.map((record) => record.lab)));
+      setDepartments(uniqueText(departmentRows.map((record) => record.department)));
+      setInstrumentTypes(uniqueText(instrumentRows.map((record) => record.instType)));
+      const options = instrumentsForSelection(
+        instrumentRows,
+        environment,
+        lab,
+        department,
+      ).filter(
+        (item) => !settings.instrumentType || item.type === settings.instrumentType,
+      );
+      setInstrumentOptions(options);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [
     interfaceRecords,
-    settings.environment,
-    settings.lab,
-  );
-  const instrumentTypes = instrumentTypesFor(
-    interfaceRecords,
+    settings.companyCode,
     settings.environment,
     settings.lab,
     settings.department,
-  );
-  const instrumentOptions = instrumentsForSelection(
-    interfaceRecords,
-    settings.environment,
-    settings.lab,
-    settings.department,
-  ).filter((item) => !settings.instrumentType || item.type === settings.instrumentType);
+    settings.instrumentType,
+  ]);
   const lockedProtocol = protocolIdFromRecord(
     settings.instrumentId
       ? findInterfaceRecord(interfaceRecords, settings)

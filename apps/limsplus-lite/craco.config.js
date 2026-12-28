@@ -8,6 +8,11 @@ if (fs.existsSync(rootEnvPath)) {
   require('dotenv').config({ path: rootEnvPath });
 }
 
+const hashItCjs = [
+  path.resolve(__dirname, 'node_modules/hash-it/dist/cjs/index.cjs'),
+  path.resolve(__dirname, '../../node_modules/hash-it/dist/cjs/index.cjs'),
+].find((candidate) => fs.existsSync(candidate));
+
 const extraSourceRoots = [
   path.resolve(__dirname, 'core-service'),
   path.resolve(__dirname, 'core-store'),
@@ -61,7 +66,21 @@ module.exports = {
             plugin.constructor.name === 'ModuleScopePlugin'
           ),
       );
+      // json-rules-engine require()s hash-it. The package's ESM build makes
+      // CRA treat the default export as a module object, so Engine.run throws
+      // and the instrument dropdowns stay empty.
+      if (hashItCjs) {
+        webpackConfig.resolve.alias = {
+          ...(webpackConfig.resolve.alias || {}),
+          'hash-it': hashItCjs,
+        };
+      }
       (webpackConfig.module.rules || []).forEach(includeIntegrationSources);
+      webpackConfig.module.rules = webpackConfig.module.rules || [];
+      webpackConfig.module.rules.push({
+        test: /\.cjs$/,
+        type: 'javascript/auto',
+      });
       return webpackConfig;
     },
   },

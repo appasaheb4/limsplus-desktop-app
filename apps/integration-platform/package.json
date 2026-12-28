@@ -15,7 +15,7 @@
     ]
   },
   "scripts": {
-    "dev": "cd ../limsplus-lite && yarn cross-env REACT_APP_PRODUCT=integration-platform LIMSPLUS_PRODUCT=integration-platform yarn dev",
+    "dev": "yarn --cwd ../.. dump-instrument-masters && cd ../limsplus-lite && yarn cross-env REACT_APP_PRODUCT=integration-platform LIMSPLUS_PRODUCT=integration-platform yarn dev",
     "build:mac": "node ../../scripts/build-products.js mac --only integration-platform",
     "build:win": "node ../../scripts/build-products.js win --only integration-platform"
   }

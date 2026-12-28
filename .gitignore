@@ -13,4 +13,5 @@
 /apps/integration-platform/server/server.spec
 /apps/integration-platform/server/__pycache__
 /apps/integration-platform/resources/server
+/apps/integration-platform/data/*.json
 

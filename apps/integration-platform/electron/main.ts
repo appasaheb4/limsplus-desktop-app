@@ -9,7 +9,7 @@ import * as crypto from 'crypto';
 import * as http from 'http';
 import * as os from 'os';
 import * as path from 'path';
-import { statfsSync } from 'fs';
+import { existsSync, readFileSync, statfsSync } from 'fs';
 import { spawn, ChildProcess } from 'child_process';
 
 const Store = require('./store.js');
@@ -113,6 +113,44 @@ function getDesktopActivationSystemInfo() {
     product: 'limsplus-connect' as const,
     collectedAt: new Date().toISOString(),
   };
+}
+
+function instrumentMastersPath(): string {
+  if (app.isPackaged) {
+    return path.join(process.resourcesPath, 'data', 'instrumentmasters.json');
+  }
+  return path.join(
+    __dirname,
+    '../../../integration-platform/data/instrumentmasters.json',
+  );
+}
+
+function loadInstrumentMasters(): {
+  records: unknown[];
+  collection: string;
+} {
+  const filePath = instrumentMastersPath();
+  if (!existsSync(filePath)) {
+    return { records: [], collection: 'instrumentmasters' };
+  }
+  try {
+    const parsed = JSON.parse(readFileSync(filePath, 'utf8')) as
+      | unknown[]
+      | { records?: unknown[]; collection?: string };
+    if (Array.isArray(parsed)) {
+      return { records: parsed, collection: 'instrumentmasters' };
+    }
+    return {
+      records: Array.isArray(parsed.records) ? parsed.records : [],
+      collection: parsed.collection || 'instrumentmasters',
+    };
+  } catch (error) {
+    console.warn(
+      '[Integration Platform] could not read instrumentmasters.json:',
+      error instanceof Error ? error.message : error,
+    );
+    return { records: [], collection: 'instrumentmasters' };
+  }
 }
 
 function localLoginCompany(): string {
@@ -334,6 +372,8 @@ ipcMain.handle('read-user', (event) => {
 });
 
 ipcMain.handle('get-local-login-company', () => localLoginCompany());
+
+ipcMain.handle('load-instrument-masters', () => loadInstrumentMasters());
 
 ipcMain.handle('get-desktop-activation-system-info', () => {
   return getDesktopActivationSystemInfo();

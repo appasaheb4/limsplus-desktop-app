@@ -52,6 +52,9 @@ for (const platform of platforms) {
       run('yarn', ['run', 'bundle-lite-resources'], env);
       run('yarn', ['run', 'dump-database'], env);
     }
+    if (product === 'integration-platform') {
+      run('yarn', ['run', 'dump-instrument-masters'], env);
+    }
     run('yarn', ['--cwd', 'apps/limsplus-lite', 'run', `electron:build-${platform}`], env);
     copyInstallers(product);
   });
